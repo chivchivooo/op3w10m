@@ -1,6 +1,6 @@
 # Installation, Backup & Recovery Guide (`op3w10m`)
 
-> **WARNING:** Repartitioning UFS storage and editing NTFS Windows partitions carries real data-loss risk. **Back up all critical OnePlus 3 partitions off-device before changing a single byte.** Android's `boot` partition is never flashed — Windows 10 Mobile boots strictly via temporary `fastboot boot`.
+> **WARNING:** Repartitioning UFS storage and editing NTFS Windows partitions carries real data-loss risk. **Back up all critical OnePlus 3 partitions off-device before changing a single byte.** Test with temporary `fastboot boot` first; only flash `boot` permanently after verifying everything works and keeping a verified backup of stock `boot.img`.
 
 ---
 
@@ -152,11 +152,18 @@ Or download the prebuilt `op3_w10m_grand_master_v2_unguarded.img` from Release `
 
 ## 6. Booting Windows 10 Mobile
 
-From TWRP recovery over USB:
+From TWRP recovery over USB (temporary non-destructive boot — recommended for initial testing):
 
 ```bash
 adb -s <OP3_SERIAL> reboot bootloader
 fastboot -s <OP3_SERIAL> boot op3_w10m_grand_master_v2_unguarded.img
+```
+
+Once verified (with `./backup/boot.img` safely stored off-device), you can optionally flash the image to `boot` so the phone boots straight into Windows 10 Mobile standalone without a PC (`recovery`/TWRP remains untouched):
+
+```bash
+fastboot -s <OP3_SERIAL> flash boot op3_w10m_grand_master_v2_unguarded.img
+fastboot -s <OP3_SERIAL> reboot
 ```
 
 Wait ~35–55 seconds for UEFI SEC/DXE, Windows kernel initialization, Adreno 530 `1080×1920 @ 60 Hz` bringup, and the Start screen.
@@ -165,6 +172,9 @@ Wait ~35–55 seconds for UEFI SEC/DXE, Windows kernel initialization, Adreno 53
 
 ## 7. Recovery & Rollback
 
-- **Returning to Android / TWRP:** Hold Power (or Power + Volume Down for bootloader). Because Android `boot` is never flashed, a cold reboot immediately boots back into your existing Android/TWRP installation.
+- **Returning to Android / TWRP:** If using temporary `fastboot boot`, a cold reboot returns directly to Android/TWRP. If you flashed W10M to `boot`, enter bootloader (Power + Volume Down) and restore stock `boot.img`:
+  ```bash
+  fastboot -s <OP3_SERIAL> flash boot ./backup/boot.img
+  ```
 - **Rolling back an individual staged driver/firmware/ACDB:** Every staging script preserves the stock WOF original as `*.bak_stock` and implements `--rollback`.
 - **Restoring original Android partitioning:** From TWRP, restore `./backup/sda-gpt-primary-clean.bin` and backup GPT, then wipe/reformat `userdata` (`sda15`).
