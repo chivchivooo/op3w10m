@@ -1,0 +1,1061 @@
+// ============================================================================
+// OnePlus 3 (MSM8996) Dual-Camera PEP0 Scope (CPMX/CPXC): Rear IMX298 + Front IMX179
+// Include at DefinitionBlock root after op3_cam_stage1_pep.asli; enable "XMPC"
+// in \_SB.PEP0.STND.
+//
+// 100% OP3-DTB verified rails & clocks (ZERO HP LDO6_A touchscreen rail, ZERO GPIO 26!):
+//   1. \_SB.CAMS (OP3 Rear 16 MP Sony IMX298, qcom,camera@0):
+//        - PPP_RESOURCE_ID_LDO23_A (cam_vaf       2.80 V = 0x002AB980)
+//        - PPP_RESOURCE_ID_LVS1_A  (cam_vio       1.80 V = 0x001B7740)
+//        - PPP_RESOURCE_ID_LDO17_A (cam_vana      2.60 V = 0x0027AC40, NOT HP 2.80V!)
+//        - PPP_RESOURCE_ID_LDO3_A  (cam_vdig      1.10 V = 0x0010C8E0, replaces HP LDO6_A!)
+//        - PPP_RESOURCE_ID_SMPS5_A (cam_v_custom1 2.15 V = 0x0020CE70, safe per-device NPA refcount)
+//        - CSID0 + CSIPHY0 + MCLK0 (24 MHz = 0x016E3600, GPIO 13) + VFE0/1 + ISPIF
+//   2. \_SB.CAMF (OP3 Front 8 MP Sony IMX179, qcom,camera@2):
+//        - PPP_RESOURCE_ID_LVS1_A  (cam_vio  1.80 V = 0x001B7740)
+//        - PPP_RESOURCE_ID_LDO29_A (cam_vana 2.80 V = 0x002AB980)
+//        - PPP_RESOURCE_ID_LDO27_A (cam_vdig 1.20 V = 0x00124F80, replaces HP LDO6_A!)
+//        - CSID1 + CSIPHY2 + MCLK2 (24 MHz = 0x016E3600, GPIO 15) + VFE0/1 + ISPIF
+// ============================================================================
+Scope (\_SB.PEP0)
+{
+            Method (CPMX, 0, NotSerialized)
+            {
+                Return (CPXC) /* \_SB_.PEP0.CPXC */
+            }
+
+            Name (CPXC, Package (0x02)
+            {
+                Package (0x04)
+                {
+                    "DEVICE",
+                    "\\_SB.CAMS",
+                    Package (0x16)
+                    {
+                        "DSTATE",
+                        Zero,
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO23_A",
+                                One,
+                                0x002AB980,
+                                0x00055730,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x06)
+                            {
+                                "PPP_RESOURCE_ID_LVS1_A",
+                                0x04,
+                                0x001B7740,
+                                0x09C4,
+                                One,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO17_A",
+                                One,
+                                0x0027AC40,
+                                0x0001494C,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO3_A",
+                                One,
+                                0x0010C8E0,
+                                0xCF08,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0E)
+                            {
+                                "PPP_RESOURCE_ID_SMPS5_A",
+                                0x02,
+                                0x0020CE70,
+                                0x000186A0,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                0x05,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "DELAY",
+                            Package (0x01)
+                            {
+                                0x0A
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x09,
+                                0x12
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x09,
+                                0x14
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x09,
+                                0x12
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x09,
+                                0x14
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0_clk",
+                                0x08,
+                                0x0BEBC200,
+                                0x03
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0phytimer_clk",
+                                0x08,
+                                0x0BEBC200,
+                                0x03
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_mclk0_clk",
+                                0x08,
+                                0x016E3600,
+                                0x03
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi_vfe0_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi_vfe1_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0phy_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0pix_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0rdi_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0_ahb_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_ispif_ahb_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        }
+                    },
+
+                    Package (0x15)
+                    {
+                        "DSTATE",
+                        0x03,
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_ispif_ahb_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0_ahb_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0rdi_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0pix_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0phy_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_mclk0_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0phytimer_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x09,
+                                0x15
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x09,
+                                0x13
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x09,
+                                0x15
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x09,
+                                0x13
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0E)
+                            {
+                                "PPP_RESOURCE_ID_SMPS5_A",
+                                0x02,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                0x05,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO3_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO17_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x06)
+                            {
+                                "PPP_RESOURCE_ID_LVS1_A",
+                                0x04,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO23_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        }
+                    }
+                },
+
+                Package (0x04)
+                {
+                    "DEVICE",
+                    "\\_SB.CAMF",
+                    Package (0x16)
+                    {
+                        "DSTATE",
+                        Zero,
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x06)
+                            {
+                                "PPP_RESOURCE_ID_LVS1_A",
+                                0x04,
+                                0x001B7740,
+                                0x0BB8,
+                                One,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO29_A",
+                                One,
+                                0x002AB980,
+                                0x000186A0,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO27_A",
+                                One,
+                                0x00124F80,
+                                0xCF08,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "DELAY",
+                            Package (0x01)
+                            {
+                                0x0A
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x09,
+                                0x12
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x09,
+                                0x14
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x09,
+                                0x12
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x09,
+                                0x14
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0_clk",
+                                0x08,
+                                0x0BEBC200,
+                                0x03
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1_clk",
+                                0x08,
+                                0x0BEBC200,
+                                0x03
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi2phytimer_clk",
+                                0x08,
+                                0x0BEBC200,
+                                0x03
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_mclk2_clk",
+                                0x08,
+                                0x016E3600,
+                                0x03
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi_vfe0_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi_vfe1_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1phy_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi2phy_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1pix_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1rdi_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1_ahb_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_ispif_ahb_clk",
+                                One,
+                                Zero,
+                                One
+                            }
+                        }
+                    },
+
+                    Package (0x15)
+                    {
+                        "DSTATE",
+                        0x03,
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_ispif_ahb_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1_ahb_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1rdi_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1pix_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi2phy_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1phy_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_mclk2_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi2phytimer_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi1_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x04)
+                            {
+                                "camss_csi0_clk",
+                                0x02,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x09,
+                                0x15
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe0_clk",
+                                0x09,
+                                0x13
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x09,
+                                0x15
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "CLOCK",
+                            Package (0x03)
+                            {
+                                "camss_csi_vfe1_clk",
+                                0x09,
+                                0x13
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO27_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x0A)
+                            {
+                                "PPP_RESOURCE_ID_LDO29_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package (0x02)
+                        {
+                            "PMICVREGVOTE",
+                            Package (0x06)
+                            {
+                                "PPP_RESOURCE_ID_LVS1_A",
+                                0x04,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        }
+                    }
+                }
+            })
+}

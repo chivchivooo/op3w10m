@@ -1,0 +1,18 @@
+--- a/native/bootshim32/op3_bt.asli
++++ b/native/bootshim32/op3_bt.asli
+@@ -75,10 +75,13 @@
+             {
+                 Name (PBUF, ResourceTemplate ()
+                 {
+-                    UartSerialBusV2 (0x0001C200, DataBitsEight, StopBitsOne,
++                    // MUST be UartSerialBus (RevisionId=1), NOT UartSerialBusV2 (RevisionId=2):
++                    // qcuart8996.sys!sub_40F690 (0x40F9A0) rejects RevisionId != 1 with 0xC0000001,
++                    // and iasl -d disassembles both Rev 1 and Rev 2 as UartSerialBusV2.
++                    UartSerialBus (0x0001C200, DataBitsEight, StopBitsOne,
+                         0xC0, LittleEndian, ParityTypeNone, FlowControlHardware,
+                         0x0020, 0x0020, "\\_SB.UAR2",
+-                        0x00, ResourceConsumer, , Exclusive,
++                        0x00, ResourceConsumer, ,
+                         )
+                     GpioIo (Exclusive, PullDown, 0x0000, 0x0000, IoRestrictionNone,
+                         "\\_SB.PM01", 0x00, ResourceConsumer,

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate
+    xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification"
+    xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout"
+    xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout"
+    Version="1">
+   <DefaultLayoutOverride>
+    <StartLayoutCollection>
+     <defaultlayout:StartLayout>
+      <start:Group Name="Start">
+                <start:Tile AppUserModelID="Microsoft.CommsPhone_8wekyb3d8bbwe!App" Size="2x2" Column="0" Row="0" />
+                <start:Tile Size="1x1" Column="2" Row="0" AppUserModelID="Microsoft.WindowsCamera_8wekyb3d8bbwe!App" />
+                <start:PhoneLegacyTile ProductID="{c3f8e570-68b3-4d6a-bdbb-c0a3f4360a51}" Size="1x1" Column="3" Row="0" />
+                <start:Tile AppUserModelID="Microsoft.Messaging_8wekyb3d8bbwe!x27e26f40ye031y48a6yb130yd1f20388991ax" Size="1x1" Column="2" Row="1" />
+                <start:Tile AppUserModelID="Microsoft.MicrosoftEdge_8wekyb3d8bbwe!MicrosoftEdge" Size="1x1" Column="3" Row="1" />
+                <start:Tile AppUserModelID="microsoft.windowscommunicationsapps_8wekyb3d8bbwe!Microsoft.WindowsLive.Calendar" Size="1x1" Column="4" Row="0" />
+                <start:PhoneLegacyTile ProductID="{2A4E62D8-8809-4787-89F8-69D0F01654FB}" Size="1x1" Column="4" Row="1" />
+                <start:SecondaryTile AppUserModelID="Microsoft.CommsPhone_8wekyb3d8bbwe!App" Arguments=" " TileID="Sim2PrimaryTile" DisplayName="SIM 2" ShowNameOnSquare150x150Logo="true" ShowNameOnWide310x150Logo="true" BackgroundColor="#010101" Square150x150LogoUri="ms-appx:///Assets/Logo.scale-150.png" Size="1x1" Column="5" Row="0"/>
+                <start:SecondaryTile AppUserModelID="Microsoft.Messaging_8wekyb3d8bbwe!x27e26f40ye031y48a6yb130yd1f20388991ax" Arguments=" " TileID="Sim2PrimaryTile" DisplayName="SIM 2" ShowNameOnSquare150x150Logo="true" ShowNameOnWide310x150Logo="true" BackgroundColor="#010101" Square150x150LogoUri="ms-appx:///Assets/Logo.scale-150.png" Size="1x1" Column="5" Row="1"/>
+                <start:PhoneLegacyTile ProductID="{60BE1FB8-3291-4B21-BD39-2221AB166481}" Size="2x2" Column="0" Row="2" />
+                <start:PhoneLegacyTile ProductID="{63C2A117-8604-44E7-8CEF-DF10BE3A57C8}" Size="2x2" Column="2" Row="2" />
+                <start:Tile AppUserModelID="microsoft.windowscommunicationsapps_8wekyb3d8bbwe!Microsoft.WindowsLive.Mail" Size="2x2" Column="4" Row="2" />
+                <start:PhoneLegacyTile ProductID="{FCA55E1B-B9A4-4289-882F-084EF4145005}" Size="4x2" Column="0" Row="4" />
+                <start:PhoneLegacyTile ProductID="{7D47D89A-7900-47C5-93F2-46EB6D94C159}" Size="2x2" Column="4" Row="4" />
+                <start:Tile Size="2x2" Column="0" Row="6" AppUserModelID="42EB8343-F0BF-4208-BCC6-52F5E308E81B_8wekyb3d8bbwe!x42EB8343yF0BFy4208yBCC6y52F5E308E81Bx" />
+                <start:PhoneLegacyTile ProductID="{D2B6A184-DA39-4C9A-9E0A-8B589B03DEC0}" Size="2x2" Column="2" Row="6" />
+                <start:PhoneLegacyTile ProductID="{6AFFE59E-0467-4701-851F-7AC026E21665}" Size="2x2" Column="4" Row="6" />
+                <start:PhoneLegacyTile ProductID="{B806836F-EEBE-41C9-8669-19E243B81B83}" Size="2x2" Column="0" Row="8" />
+                <start:Tile Size="2x2" Column="2" Row="8" AppUserModelID="Microsoft.BingFinance_8wekyb3d8bbwe!AppexFinance" />
+                <start:Folder Size="2x2" Row="8" Column="4">
+                    <start:PhoneLegacyTile ProductID="{44F7D2B4-553D-4BEC-A8B7-634CE897ED5F}" Size="2x2" Column="0" Row="0" />
+                    <start:PhoneLegacyTile ProductID="{B58171C6-C70C-4266-A2E8-8F9C994F4456}" Size="2x2" Column="2" Row="0" />
+                    <start:Tile AppUserModelID="c5e2524a-ea46-4f67-841f-6a9465d9d515_cw5n1h2txyewy!App" Size="2x2" Column="4" Row="0" />
+                    <start:PhoneLegacyTile ProductID="{AD543082-80EC-45BB-AA02-FFE7F4182BA8}" Size="2x2" Column="0" Row="2" />
+                    <start:Tile AppUserModelID="Microsoft.Getstarted_8wekyb3d8bbwe!App" Size="2x2" Column="2" Row="2" />
+                </start:Folder>
+                <start:PhoneLegacyTile ProductID="{9C3E8CAD-6702-4842-8F61-B8B33CC9CAF1}" Size="4x2" Column="0" Row="10" />
+                <start:PhoneLegacyTile ProductID="{ED27A07E-AF57-416B-BC0C-2596B622EF7D}" Size="2x2" Column="4" Row="10" />
+                <start:Tile AppUserModelID="Microsoft.Office.Word_8wekyb3d8bbwe!microsoft.word" Size="1x1" Column="0" Row="12" />
+                <start:Tile AppUserModelID="Microsoft.Office.OneNote_8wekyb3d8bbwe!microsoft.onenoteim" Size="1x1" Column="1" Row="12" />
+                <start:Tile AppUserModelID="Microsoft.Office.PowerPoint_8wekyb3d8bbwe!microsoft.pptim" Size="1x1" Column="0" Row="13" />
+                <start:Tile AppUserModelID="Microsoft.Office.Excel_8wekyb3d8bbwe!microsoft.excel" Size="1x1" Column="1" Row="13" />
+      </start:Group>
+     </defaultlayout:StartLayout>
+    </StartLayoutCollection>
+   </DefaultLayoutOverride>
+</LayoutModificationTemplate>

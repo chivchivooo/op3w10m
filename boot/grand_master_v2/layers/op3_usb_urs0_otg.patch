@@ -1,0 +1,2969 @@
+diff --git a/native/bootshim32/op3_usbfn.asli b/native/bootshim32/op3_usbfn.asli
+--- a/native/bootshim32/op3_usbfn.asli
++++ b/native/bootshim32/op3_usbfn.asli
+@@ -1,42 +1,158 @@
+-// OP3 DWC3 peripheral only. QCOM2484 binds ufxsynopsys.Install_Qualcomm.NT.
+-        // Never combine with URS0 or a second owner of this DWC3 controller.
+-        Device (UFN0)
++// OP3 DWC3 Dual-Role USB OTG / Host + Function (Synopsys URS0 / QCOM24B6) — v2 (Run 122 fix).
++//
++// Binary-verified against retail W10M urssynopsys.sys, urscx01000.sys, QcXhciFilter8996.sys,
++// ufxsynopsys.sys, Run 122 live trace, and OP3 DTB (ssusb@6a00000, qusb@7411000):
++//   - URS0 (QCOM24B6) binds urssynopsys.sys + urscx01000.sys.
++//   - CRITICAL (Run 122 root-cause fix): NEVER declare a GpioInt on \_SB.PM02 (PMI8994)!
++//     Stock HP qcpmic8996.sys (0x438450) sets base_slave_id=0 for PMI8994 (model=10), causing
++//     qcpmicgpio8996!CLIENT_EnableInterrupt -> IoConnectInterruptEx -> urssynopsys!0x11e74
++//     to fail with STATUS_UNSUCCESSFUL (0xC0000001) in <10 ms (same bug that broke HWN1).
++//   - With 0 interrupts in URS0._CRS (identical to HP Elite x3 dsdt.dsl L64475..L64489),
++//     urssynopsys!EvtDevicePrepareHardware (0x11fe8..0x120ce) maps 0x06A00000/0xFC000, calls
++//     UrsSetHardwareEventSupport(FALSE), skips IoConnectInterruptEx, and returns STATUS_SUCCESS!
++//   - urscx01000.sys (0x13e60..0x13f00, 0x146c4) selects initial role from
++//     ControlSet001\Control\USB\RoleSwitchMode (patched cleanly via patch_system_urs_role.py):
++//       2 = Force Function -> spawns URS\QCOM24B6&FUNCTION (ufxsynopsys + QcUsbFnSSFilter; MTP/IpOverUsb)
++//       1 = Force Host     -> spawns URS\QCOM24B6&HOST (USBXHCI + QcXhciFilter; native xHCI Host)
++//       3 = Auto (stock)   -> awaits runtime IOCTL_URS_HARDWARE_EVENT (0x002A0014) or
++//                             IOCTL_URS_SET_ROLE_SWITCH_MODE (0x002A000C) from Stage-2 OTG helper
++//                             (which polls PMI8994 GPIO 6 over SPMI directly, bypassing qcpmic8996).
++//   - URS0.UFN0 keeps _S0W = Zero (preserving the Run 105-121 dynamic VBUS / GIC SPI 163 fix).
++//   - URS0.USB0 binds URS\QCOM24B6&HOST -> USBXHCI.SYS + LowerFilters QcXhciFilter8996.sys,
++//     with PRMI (QSCRATCH PIST @ 0x06AF8858 = 0x7FFF), PHYC (OP3 QUSB2PHY TUNE2 0x0741108C = 0xC7),
++//     and RHUB._UPC = { 1, 0x09 (Type-C USB2/SS), 0, 0 }.
++//   - Never combine with standalone Device (UFN0) (QCOM2484) — mutually exclusive DWC3 owners!
++
++        Device (URS0)
+         {
+-            Name (_HID, "QCOM2484")
++            Name (_HID, "QCOM24B6")
+             Name (_CCA, Zero)
+-            Name (_DEP, Package () { \_SB.PEP0 })
+-            Name (_S0W, 0x03)
++            Name (_DEP, Package (One)
++            {
++                \_SB.PEP0
++            })
+             Name (_CRS, ResourceTemplate ()
+             {
+-                // OP3 ssusb@6a00000 core_base includes the Qualcomm wrapper.
+-                Memory32Fixed (ReadWrite, 0x06A00000, 0x000FC000)
+-                Interrupt (ResourceConsumer, Level, ActiveHigh, Shared,,,)
++                // OP3 ssusb@6a00000 core_base (0xFC000 >= 0xCC20 required by urssynopsys!0x1201a).
++                // Intentionally 0 GpioInt (matches HP dsdt.dsl; avoids qcpmic8996 PMI8994 PM02 bug).
++                Memory32Fixed (ReadWrite,
++                    0x06A00000,
++                    0x000FC000,
++                    )
++            })
++            OperationRegion (UCDR, SystemMemory, 0x06A00000, 0x000FC000)
++            Field (UCDR, DWordAcc, NoLock, Preserve)
++            {
++                Offset (0xF8858),
++                PIST,   32
++            }
++
++            Device (USB0)
++            {
++                Name (_ADR, Zero)
++                Name (_S0W, Zero)
++                Name (_CRS, ResourceTemplate ()
+                 {
+-                    0x000000A3
++                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
++                    {
++                        0x000000A3,
++                    }
++                    Interrupt (ResourceConsumer, Level, ActiveHigh, SharedAndWake, ,, )
++                    {
++                        0x000000D4,
++                    }
++                })
++                Method (PRMI, 0, NotSerialized)
++                {
++                    Stall (0x32)
++                    PIST = 0x7FFF
+                 }
+-                Interrupt (ResourceConsumer, Level, ActiveHigh, SharedAndWake,,,)
++
++                // OP3 DTB qusb@7411000 (L6187): QUSB2PHY_PORT_TUNE2 (0x8C) = 0xC7
++                Method (PHYC, 0, NotSerialized)
+                 {
+-                    0x000000D4
++                    Name (CFG0, Package (0x01)
++                    {
++                        Package (0x03)
++                        {
++                            Zero,
++                            0x0741108C,
++                            0xC7
++                        }
++                    })
++                    Return (CFG0)
+                 }
+-            })
+-            // Retain HP's UFX query only. No Type-C policy or ANX7418 data.
+-            Method (_DSM, 4, NotSerialized)
++
++                Device (RHUB)
++                {
++                    Name (_ADR, Zero)
++                    Name (_UPC, Package (0x04)
++                    {
++                        One,
++                        0x09,
++                        Zero,
++                        Zero
++                    })
++                }
++            }
++
++            Device (UFN0)
+             {
+-                If (LEqual (Arg0, ToUUID ("fe56cfeb-49d5-4378-a8a2-2978dbe54ad2")))
++                Name (_ADR, One)
++                // Keep _S0W = Zero so ufxsynopsys never enters S0-idle & masks GIC SPI 163
++                Name (_S0W, Zero)
++                Name (_CRS, ResourceTemplate ()
+                 {
+-                    If (LEqual (Arg2, Zero))
++                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
+                     {
+-                        If (LEqual (Arg1, Zero))
++                        0x000000A3,
++                    }
++                    Interrupt (ResourceConsumer, Level, ActiveHigh, SharedAndWake, ,, )
++                    {
++                        0x000000D4,
++                    }
++                })
++                Name (_UPC, Package (0x04)
++                {
++                    One,
++                    0x09,
++                    Zero,
++                    Zero
++                })
++                // Retain UFX endpoint-count query (0x20) only; no HP ANX7418 policy.
++                Method (_DSM, 4, NotSerialized)
++                {
++                    If (LEqual (Arg0, ToUUID ("fe56cfeb-49d5-4378-a8a2-2978dbe54ad2")))
++                    {
++                        If (LEqual (Arg2, Zero))
+                         {
+-                            Return (Buffer (One) { 0x03 })
++                            If (LEqual (Arg1, Zero))
++                            {
++                                Return (Buffer (One) { 0x03 })
++                            }
++                            Return (Buffer (One) { 0x01 })
+                         }
+-                        Return (Buffer (One) { 0x01 })
++                        If (LAnd (LEqual (Arg1, Zero), LEqual (Arg2, One)))
++                        {
++                            Return (0x20)
++                        }
+                     }
+-                    If (LAnd (LEqual (Arg1, Zero), LEqual (Arg2, One)))
++                    Return (Buffer (One) { 0x00 })
++                }
++
++                // OP3 DTB qusb@7411000 (L6187): QUSB2PHY_PORT_TUNE2 (0x8C) = 0xC7
++                Method (PHYC, 0, NotSerialized)
++                {
++                    Name (CFG0, Package (0x01)
+                     {
+-                        Return (0x20)
+-                    }
++                        Package (0x03)
++                        {
++                            Zero,
++                            0x0741108C,
++                            0xC7
++                        }
++                    })
++                    Return (CFG0)
+                 }
+-                Return (Buffer (One) { 0x00 })
+             }
+         }
+diff --git a/native/bootshim32/op3_usbfn_pep_scopes.asli b/native/bootshim32/op3_usbfn_pep_scopes.asli
+--- a/native/bootshim32/op3_usbfn_pep_scopes.asli
++++ b/native/bootshim32/op3_usbfn_pep_scopes.asli
+@@ -1,938 +1,1931 @@
+-        // Original HP UFN0 LPCC entry only. LDO28 is 925000 uV on OnePlus 3.
++        // OP3 Dual-Role USB3.0 PEP0 LPCC entries: \_SB.URS0, \_SB.URS0.USB0, \_SB.URS0.UFN0.
++        // All 4 regulators match OP3 DTB 1:1 (LDO12=1.80V, LDO24=3.075V, LDO28=0.925V, LNBBCLK1).
+         Scope (\_SB.PEP0)
+         {
+             Method (LPMD, 0, NotSerialized)
+             {
+                 Return (LPCC)
+             }
+-            Name (LPCC, Package ()
++            Name (LPCC, Package (0x03)
+             {
+-                Package ()
++                Package (0x07)
+                 {
+-                    "DEVICE",
+-                    "\\_SB.UFN0",
+-                    Package ()
++                    "DEVICE", 
++                    "\\_SB.URS0", 
++                    Package (0x05)
+                     {
+-                        "COMPONENT",
+-                        Zero,
+-                        Package ()
+-                        {
+-                            "FSTATE",
++                        "COMPONENT", 
++                        Zero, 
++                        Package (0x02)
++                        {
++                            "FSTATE", 
+                             Zero
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PSTATE",
+-                            Zero,
+-                            Package ()
+-                            {
+-                                "CLOCK",
+-                                Package ()
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PSTATE", 
++                            Zero
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PSTATE", 
++                            One
++                        }
++                    }, 
++
++                    Package (0x02)
++                    {
++                        "DSTATE", 
++                        Zero
++                    }, 
++
++                    Package (0x02)
++                    {
++                        "DSTATE", 
++                        One
++                    }, 
++
++                    Package (0x02)
++                    {
++                        "DSTATE", 
++                        0x02
++                    }, 
++
++                    Package (0x02)
++                    {
++                        "DSTATE", 
++                        0x03
++                    }
++                }, 
++
++                Package (0x08)
++                {
++                    "DEVICE", 
++                    "\\_SB.URS0.USB0", 
++                    Package (0x05)
++                    {
++                        "COMPONENT", 
++                        Zero, 
++                        Package (0x02)
++                        {
++                            "FSTATE", 
++                            Zero
++                        }, 
++
++                        Package (0x09)
++                        {
++                            "PSTATE", 
++                            Zero, 
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x02)
+                                 {
+-                                    "gcc_usb30_sleep_clk",
++                                    "gcc_usb30_sleep_clk", 
+                                     One
+                                 }
+-                            },
+-
+-                            Package ()
+-                            {
+-                                "CLOCK",
+-                                Package ()
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x03)
+                                 {
+-                                    "gcc_usb30_sleep_clk",
+-                                    0x09,
++                                    "gcc_usb30_sleep_clk", 
++                                    0x09, 
+                                     0x08
+                                 }
+-                            },
+-
+-                            Package ()
+-                            {
+-                                "CLOCK",
+-                                Package ()
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x03)
+                                 {
+-                                    "gcc_usb30_sleep_clk",
+-                                    0x09,
++                                    "gcc_usb30_sleep_clk", 
++                                    0x09, 
+                                     0x0C
+                                 }
+-                            },
+-
+-                            Package ()
+-                            {
+-                                "CLOCK",
+-                                Package ()
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x03)
+                                 {
+-                                    "gcc_usb30_mock_utmi_clk",
+-                                    0x09,
++                                    "gcc_usb30_mock_utmi_clk", 
++                                    0x09, 
+                                     0x0A
+                                 }
+-                            },
+-
+-                            Package ()
+-                            {
+-                                "CLOCK",
+-                                Package ()
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x05)
+                                 {
+-                                    "gcc_usb3_phy_pipe_clk",
+-                                    0x06,
+-                                    Zero,
+-                                    Zero,
++                                    "gcc_usb3_phy_pipe_clk", 
++                                    0x06, 
++                                    Zero, 
++                                    Zero, 
+                                     Zero
+                                 }
+-                            },
+-
+-                            Package ()
+-                            {
+-                                "CLOCK",
+-                                Package ()
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x02)
+                                 {
+-                                    "gcc_usb3_phy_pipe_clk",
++                                    "gcc_usb3_phy_pipe_clk", 
+                                     One
+                                 }
+-                            },
+-
+-                            Package ()
+-                            {
+-                                "CLOCK",
+-                                Package ()
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x03)
+                                 {
+-                                    "gcc_usb3_phy_pipe_clk",
+-                                    0x09,
++                                    "gcc_usb3_phy_pipe_clk", 
++                                    0x09, 
+                                     0x08
+                                 }
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PRELOAD_PSTATE",
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PRELOAD_PSTATE", 
+                             Zero
+                         }
+-                    },
+-
+-                    Package ()
++                    }, 
++
++                    Package (0x12)
+                     {
+-                        "DSTATE",
+-                        Zero,
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A",
+-                                One,
+-                                0x001B7740,
+-                                0xA08C,
+-                                One,
+-                                Zero,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO24_A",
+-                                One,
+-                                0x002EEBB8,
+-                                0x16A8,
+-                                One,
+-                                Zero,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A",
+-                                One,
+-                                0x000E1D48,
+-                                0x6590,
+-                                One,
+-                                Zero,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "FOOTSWITCH",
+-                            Package ()
+-                            {
+-                                "VDD_USB_30",
++                        "DSTATE", 
++                        Zero, 
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO12_A", 
++                                One, 
++                                0x001B7740, 
++                                0xA08C, 
++                                One, 
++                                Zero, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO24_A", 
++                                One, 
++                                0x003010B0, 
++                                0x16A8, 
++                                One, 
++                                Zero, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO28_A", 
++                                One, 
++                                0x000E1D48, 
++                                0x6590, 
++                                One, 
++                                Zero, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "FOOTSWITCH", 
++                            Package (0x02)
++                            {
++                                "VDD_USB_30", 
+                                 One
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                One,
+-                                "/clk/snoc",
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/clk/snoc", 
+                                 0x0001D4C0
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                One,
+-                                "/clk/agr2",
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/clk/agr2", 
+                                 One
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_aggre2_usb3_axi_clk",
+-                                0x08,
+-                                0x78,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_sys_noc_usb3_axi_clk", 
++                                0x08, 
++                                0x78, 
+                                 0x09
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_sys_noc_usb3_axi_clk",
+-                                0x08,
+-                                0x78,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_aggre2_usb3_axi_clk", 
++                                0x08, 
++                                0x78, 
+                                 0x09
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_master_clk",
+-                                0x08,
+-                                0x78,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x08, 
++                                0x78, 
+                                 0x09
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_mock_utmi_clk",
+-                                0x08,
+-                                0x4B00,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_mock_utmi_clk", 
++                                0x08, 
++                                0x4B00, 
+                                 0x07
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb3_phy_aux_clk",
+-                                0x08,
+-                                0x04B0,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb3_phy_aux_clk", 
++                                0x08, 
++                                0x04B0, 
+                                 0x07
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                One,
+-                                "/clk/pnoc",
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "BUSARB", 
++                            Package (0x05)
++                            {
++                                0x03, 
++                                "ICBID_MASTER_USB3", 
++                                "ICBID_SLAVE_EBI1", 
++                                0x28000000, 
++                                0x28000000
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/pmic/client/rail_cx", 
++                                0x04
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/clk/pnoc", 
+                                 0x000186A0
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb_phy_cfg_ahb2phy_clk",
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb_phy_cfg_ahb2phy_clk", 
+                                 One
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "BUSARB",
+-                            Package ()
+-                            {
+-                                0x03,
+-                                "ICBID_MASTER_USB3",
+-                                "ICBID_SLAVE_EBI1",
+-                                0x28000000,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x04)
++                            {
++                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
++                                0x06, 
++                                One, 
++                                Zero
++                            }
++                        }
++                    }, 
++
++                    Package (0x12)
++                    {
++                        "DSTATE", 
++                        One, 
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/snoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/agr2", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x03, 
++                                0x2580, 
++                                0x05
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_sys_noc_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_aggre2_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_mock_utmi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/pnoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb_phy_cfg_ahb2phy_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb3_phy_aux_clk", 
++                                0x08, 
++                                0x04B0, 
++                                0x07
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x04)
++                            {
++                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
++                                0x06, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "BUSARB", 
++                            Package (0x05)
++                            {
++                                0x03, 
++                                "ICBID_MASTER_USB3", 
++                                "ICBID_SLAVE_EBI1", 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/pmic/client/rail_cx", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO12_A", 
++                                One, 
++                                0x001B7740, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO24_A", 
++                                One, 
++                                0x003010B0, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO28_A", 
++                                One, 
++                                0x000E1D48, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }
++                    }, 
++
++                    Package (0x13)
++                    {
++                        "DSTATE", 
++                        0x02, 
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/snoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/agr2", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x03, 
++                                0x00927C00, 
++                                One
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_sys_noc_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_aggre2_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_mock_utmi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb3_phy_aux_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/pnoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb_phy_cfg_ahb2phy_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x04)
++                            {
++                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
++                                0x06, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "FOOTSWITCH", 
++                            Package (0x02)
++                            {
++                                "VDD_USB_30", 
++                                One
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "BUSARB", 
++                            Package (0x05)
++                            {
++                                0x03, 
++                                "ICBID_MASTER_USB3", 
++                                "ICBID_SLAVE_EBI1", 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/pmic/client/rail_cx", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO12_A", 
++                                One, 
++                                0x001B7740, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO24_A", 
++                                One, 
++                                0x003010B0, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO28_A", 
++                                One, 
++                                0x000E1D48, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }
++                    }, 
++
++                    Package (0x13)
++                    {
++                        "DSTATE", 
++                        0x03, 
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/snoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/agr2", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x03, 
++                                0x00927C00, 
++                                One
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_sys_noc_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_aggre2_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_mock_utmi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb3_phy_aux_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/pnoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb_phy_cfg_ahb2phy_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x04)
++                            {
++                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
++                                0x06, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "FOOTSWITCH", 
++                            Package (0x02)
++                            {
++                                "VDD_USB_30", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "BUSARB", 
++                            Package (0x05)
++                            {
++                                0x03, 
++                                "ICBID_MASTER_USB3", 
++                                "ICBID_SLAVE_EBI1", 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/pmic/client/rail_cx", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO24_A", 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO12_A", 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO28_A", 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }
++                    }, 
++
++                    Package (0x02)
++                    {
++                        "ABANDON_DSTATE", 
++                        0x03
++                    }
++                }, 
++
++                Package (0x08)
++                {
++                    "DEVICE", 
++                    "\\_SB.URS0.UFN0", 
++                    Package (0x05)
++                    {
++                        "COMPONENT", 
++                        Zero, 
++                        Package (0x02)
++                        {
++                            "FSTATE", 
++                            Zero
++                        }, 
++
++                        Package (0x09)
++                        {
++                            "PSTATE", 
++                            Zero, 
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x02)
++                                {
++                                    "gcc_usb30_sleep_clk", 
++                                    One
++                                }
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x03)
++                                {
++                                    "gcc_usb30_sleep_clk", 
++                                    0x09, 
++                                    0x08
++                                }
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x03)
++                                {
++                                    "gcc_usb30_sleep_clk", 
++                                    0x09, 
++                                    0x0C
++                                }
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x03)
++                                {
++                                    "gcc_usb30_mock_utmi_clk", 
++                                    0x09, 
++                                    0x0A
++                                }
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x05)
++                                {
++                                    "gcc_usb3_phy_pipe_clk", 
++                                    0x06, 
++                                    Zero, 
++                                    Zero, 
++                                    Zero
++                                }
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x02)
++                                {
++                                    "gcc_usb3_phy_pipe_clk", 
++                                    One
++                                }
++                            }, 
++
++                            Package (0x02)
++                            {
++                                "CLOCK", 
++                                Package (0x03)
++                                {
++                                    "gcc_usb3_phy_pipe_clk", 
++                                    0x09, 
++                                    0x08
++                                }
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PRELOAD_PSTATE", 
++                            Zero
++                        }
++                    }, 
++
++                    Package (0x12)
++                    {
++                        "DSTATE", 
++                        Zero, 
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO12_A", 
++                                One, 
++                                0x001B7740, 
++                                0xA08C, 
++                                One, 
++                                Zero, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO24_A", 
++                                One, 
++                                0x002EEBB8, 
++                                0x16A8, 
++                                One, 
++                                Zero, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO28_A", 
++                                One, 
++                                0x000E1D48, 
++                                0x6590, 
++                                One, 
++                                Zero, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "FOOTSWITCH", 
++                            Package (0x02)
++                            {
++                                "VDD_USB_30", 
++                                One
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/clk/snoc", 
++                                0x0001D4C0
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/clk/agr2", 
++                                One
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_aggre2_usb3_axi_clk", 
++                                0x08, 
++                                0x78, 
++                                0x09
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_sys_noc_usb3_axi_clk", 
++                                0x08, 
++                                0x78, 
++                                0x09
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x08, 
++                                0x78, 
++                                0x09
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_mock_utmi_clk", 
++                                0x08, 
++                                0x4B00, 
++                                0x07
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb3_phy_aux_clk", 
++                                0x08, 
++                                0x04B0, 
++                                0x07
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/clk/pnoc", 
++                                0x000186A0
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb_phy_cfg_ahb2phy_clk", 
++                                One
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "BUSARB", 
++                            Package (0x05)
++                            {
++                                0x03, 
++                                "ICBID_MASTER_USB3", 
++                                "ICBID_SLAVE_EBI1", 
++                                0x28000000, 
+                                 0x28000000
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                One,
+-                                "/pmic/client/rail_cx",
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/pmic/client/rail_cx", 
+                                 0x04
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A",
+-                                0x06,
+-                                One,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x04)
++                            {
++                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
++                                0x06, 
++                                One, 
+                                 Zero
+                             }
+                         }
+-                    },
+-
+-                    Package ()
++                    }, 
++
++                    Package (0x12)
+                     {
+-                        "DSTATE",
+-                        One,
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/snoc",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/agr2",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_master_clk",
+-                                0x03,
+-                                0x2580,
++                        "DSTATE", 
++                        One, 
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/snoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/agr2", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x03, 
++                                0x2580, 
+                                 0x05
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_master_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_sys_noc_usb3_axi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_aggre2_usb3_axi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_mock_utmi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb3_phy_aux_clk",
+-                                0x08,
+-                                0x04B0,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_sys_noc_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_aggre2_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_mock_utmi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb3_phy_aux_clk", 
++                                0x08, 
++                                0x04B0, 
+                                 0x07
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/pnoc",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb_phy_cfg_ahb2phy_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A",
+-                                0x06,
+-                                One,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "BUSARB",
+-                            Package ()
+-                            {
+-                                0x03,
+-                                "ICBID_MASTER_USB3",
+-                                "ICBID_SLAVE_EBI1",
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                One,
+-                                "/pmic/client/rail_cx",
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/pnoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb_phy_cfg_ahb2phy_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x04)
++                            {
++                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
++                                0x06, 
++                                One, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "BUSARB", 
++                            Package (0x05)
++                            {
++                                0x03, 
++                                "ICBID_MASTER_USB3", 
++                                "ICBID_SLAVE_EBI1", 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/pmic/client/rail_cx", 
+                                 0x04
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A",
+-                                One,
+-                                0x001B7740,
+-                                0x03E8,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO24_A",
+-                                One,
+-                                0x002EEBB8,
+-                                0x03E8,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A",
+-                                One,
+-                                0x000E1D48,
+-                                0x03E8,
+-                                One,
+-                                Zero,
+-                                One,
+-                                Zero,
+-                                Zero,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO12_A", 
++                                One, 
++                                0x001B7740, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO24_A", 
++                                One, 
++                                0x002EEBB8, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO28_A", 
++                                One, 
++                                0x000E1D48, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                One, 
++                                Zero, 
++                                Zero, 
+                                 Zero
+                             }
+                         }
+-                    },
+-
+-                    Package ()
++                    }, 
++
++                    Package (0x12)
+                     {
+-                        "DSTATE",
+-                        0x02,
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/snoc",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/pnoc",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/agr2",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_master_clk",
+-                                0x03,
+-                                0x2580,
++                        "DSTATE", 
++                        0x02, 
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/snoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/pnoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/agr2", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x03, 
++                                0x2580, 
+                                 0x05
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_master_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_sys_noc_usb3_axi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_aggre2_usb3_axi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_mock_utmi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb3_phy_aux_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb_phy_cfg_ahb2phy_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A",
+-                                0x06,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "BUSARB",
+-                            Package ()
+-                            {
+-                                0x03,
+-                                "ICBID_MASTER_USB3",
+-                                "ICBID_SLAVE_EBI1",
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                One,
+-                                "/pmic/client/rail_cx",
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_sys_noc_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_aggre2_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_mock_utmi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb3_phy_aux_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb_phy_cfg_ahb2phy_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x04)
++                            {
++                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
++                                0x06, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "BUSARB", 
++                            Package (0x05)
++                            {
++                                0x03, 
++                                "ICBID_MASTER_USB3", 
++                                "ICBID_SLAVE_EBI1", 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/pmic/client/rail_cx", 
+                                 0x04
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A",
+-                                One,
+-                                0x001B7740,
+-                                0x03E8,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO24_A",
+-                                One,
+-                                0x002EEBB8,
+-                                0x03E8,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A",
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO12_A", 
++                                One, 
++                                0x001B7740, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO24_A", 
++                                One, 
++                                0x002EEBB8, 
++                                0x03E8, 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO28_A", 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
+                                 Zero
+                             }
+                         }
+-                    },
+-
+-                    Package ()
++                    }, 
++
++                    Package (0x13)
+                     {
+-                        "DSTATE",
+-                        0x03,
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/snoc",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/agr2",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_master_clk",
+-                                0x03,
+-                                0x00927C00,
++                        "DSTATE", 
++                        0x03, 
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/snoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/agr2", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x04)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x03, 
++                                0x00927C00, 
+                                 One
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_master_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_sys_noc_usb3_axi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_aggre2_usb3_axi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb30_mock_utmi_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb3_phy_aux_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                Zero,
+-                                "/clk/pnoc",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "CLOCK",
+-                            Package ()
+-                            {
+-                                "gcc_usb_phy_cfg_ahb2phy_clk",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A",
+-                                0x06,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "FOOTSWITCH",
+-                            Package ()
+-                            {
+-                                "VDD_USB_30",
+-                                0x02
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "BUSARB",
+-                            Package ()
+-                            {
+-                                0x03,
+-                                "ICBID_MASTER_USB3",
+-                                "ICBID_SLAVE_EBI1",
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "REQUIRED_RESOURCE",
+-                            Package ()
+-                            {
+-                                One,
+-                                "/pmic/client/rail_cx",
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO24_A",
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A",
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A",
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_master_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_sys_noc_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_aggre2_usb3_axi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb30_mock_utmi_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb3_phy_aux_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                Zero, 
++                                "/clk/pnoc", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "CLOCK", 
++                            Package (0x02)
++                            {
++                                "gcc_usb_phy_cfg_ahb2phy_clk", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x04)
++                            {
++                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
++                                0x06, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "FOOTSWITCH", 
++                            Package (0x02)
++                            {
++                                "VDD_USB_30", 
++                                0x02
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "BUSARB", 
++                            Package (0x05)
++                            {
++                                0x03, 
++                                "ICBID_MASTER_USB3", 
++                                "ICBID_SLAVE_EBI1", 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "REQUIRED_RESOURCE", 
++                            Package (0x03)
++                            {
++                                One, 
++                                "/pmic/client/rail_cx", 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO24_A", 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO12_A", 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero
++                            }
++                        }, 
++
++                        Package (0x02)
++                        {
++                            "PMICVREGVOTE", 
++                            Package (0x0A)
++                            {
++                                "PPP_RESOURCE_ID_LDO28_A", 
++                                One, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
++                                Zero, 
+                                 Zero
+                             }
+                         }
+-                    },
+-
+-                    Package ()
++                    }, 
++
++                    Package (0x02)
+                     {
+-                        "ABANDON_DSTATE",
++                        "ABANDON_DSTATE", 
+                         0x03
+                     }
+                 }

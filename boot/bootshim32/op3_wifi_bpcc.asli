@@ -1,0 +1,458 @@
+                Package ()
+                {
+                    "DEVICE",
+                    "\\_SB.PCI0",
+                    Package ()
+                    {
+                        "COMPONENT",
+                        Zero,
+                        Package ()
+                        {
+                            "FSTATE",
+                            Zero
+                        },
+
+                        Package ()
+                        {
+                            "FSTATE",
+                            One
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        Zero,
+                        Package ()
+                        {
+                            "EXECUTE_FUNCTION",
+                            Package ()
+                            {
+                                "WlanD0ResourceVote"
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "FOOTSWITCH",
+                            Package ()
+                            {
+                                "VDD_PCIE_0",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "FOOTSWITCH",
+                            Package ()
+                            {
+                                "VDD_AGGRE0_NOC",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A",
+                                0x06,
+                                One,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "REQUIRED_RESOURCE",
+                            Package ()
+                            {
+                                One,
+                                "/clk/agr0",
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_phy_cfg_ahb_clk",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_phy_aux_clk",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_pipe_clk",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_slv_axi_clk",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_mstr_axi_clk",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_cfg_ahb_clk",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_aux_clk",
+                                0x08,
+                                0x000F4240,
+                                0x03
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "BUSARB",
+                            Package ()
+                            {
+                                0x03,
+                                "ICBID_MASTER_APPSS_PROC",
+                                "ICBID_SLAVE_PCIE_0_CFG",
+                                0x047868C0,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "BUSARB",
+                            Package ()
+                            {
+                                0x03,
+                                "ICBID_MASTER_PCIE_0",
+                                "ICBID_SLAVE_EBI1",
+                                0x17D78400,
+                                0x0BEBC200
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_LDO28_A",
+                                One,
+                                0x000E1D48,
+                                0x5DC0,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_LDO12_A",
+                                One,
+                                0x001B7740,
+                                0x5DC0,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        One
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x02
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x03,
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_pipe_clk",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_aux_clk",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_slv_axi_clk",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_mstr_axi_clk",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_0_cfg_ahb_clk",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_phy_cfg_ahb_clk",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_pcie_phy_aux_clk",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "BUSARB",
+                            Package ()
+                            {
+                                0x03,
+                                "ICBID_MASTER_APPSS_PROC",
+                                "ICBID_SLAVE_PCIE_0_CFG",
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "BUSARB",
+                            Package ()
+                            {
+                                0x03,
+                                "ICBID_MASTER_PCIE_0",
+                                "ICBID_SLAVE_EBI1",
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "REQUIRED_RESOURCE",
+                            Package ()
+                            {
+                                Zero,
+                                "/clk/agr0",
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "FOOTSWITCH",
+                            Package ()
+                            {
+                                "VDD_AGGRE0_NOC",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "FOOTSWITCH",
+                            Package ()
+                            {
+                                "VDD_PCIE_0",
+                                0x02
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A",
+                                0x06,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_LDO28_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_LDO12_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "EXECUTE_FUNCTION",
+                            Package ()
+                            {
+                                "WlanD3ResourceVote"
+                            }
+                        }
+                    }
+                },
+                Package ()
+                {
+                    "DEVICE",
+                    "\\_SB.PCI0.RP1",
+                    Package ()
+                    {
+                        "COMPONENT",
+                        Zero,
+                        Package ()
+                        {
+                            "FSTATE",
+                            Zero
+                        },
+
+                        Package ()
+                        {
+                            "FSTATE",
+                            One
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        Zero
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        One
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x02
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x03
+                    }
+                },

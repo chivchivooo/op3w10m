@@ -1,0 +1,365 @@
+/*
+ * op3_tsens_thermal.asli — Stage-1 Pure On-Die MSM8996 TSENS Thermal Zones
+ * for OnePlus 3 (A3003) Windows 10 Mobile (qcpep8996.sys).
+ *
+ * Hardware & Driver Verification:
+ *   - TSENS0 (0x004A8000/0x004A9000, 13 sensors) & TSENS1 (0x004AC000/0x004AD000,
+ *     8 sensors) are hardcoded in qcpep8996.sys (.rdata:0x4cb374..0x4cb38c) and
+ *     match OP3 DTB (op3_dtb00.dts L7913/L12594) bit-for-bit.
+ *   - All 4 TSENS interrupts (0x1EA, 0x1DD, 0xD8, 0x1CE) are ALREADY wired in
+ *     op3_qc_platform.asli Device (PEP0) _CRS.
+ *   - Pure TSENS HIDs only (qcpep8996.sys tables 0x4e3788 & 0x4e3e10):
+ *       Virtual TSENS max: QCOM24AD (Silver cluster -> TZ0/TZ1),
+ *                          QCOM24AE (Gold cluster   -> TZ2/TZ3),
+ *                          QCOM24AF (SoC max        -> TZ99 w/ _CRT 115 C).
+ *       Physical TSENS:    QCOM24AB (sensor 14 GPU0 -> TZ20),
+ *                          QCOM24AC (sensor 15 GPU1 -> TZ21),
+ *                          QCOM24CC (sensor 17 CPU  -> TZ31),
+ *                          QCOM24CF (sensor 20 AMSS -> TZ33, if OP3_MODEM_ENABLE).
+ *   - Deliberately OMITTED (require absent PMIC VADC ADC1/ADC2, PMBM, BCL, or AVS0):
+ *       TZ32 (QCOM24AA -> GPU0.AVS0), TZ36/TZ37 (QCOM2491 -> VADC/PMBM),
+ *       TZ75/TZ76/TZ77 (QCOM2493/QCOM2490 -> VADC), TZ98 (QCOM2486 -> BCL).
+ *   - Every zone declares _DEP -> \_SB.PEP0 so Windows starts PEP0 TSENS before
+ *     binding ThermalZone sensors, and guards CPU3/GPU0/AMSS behind their exact
+ *     DSDT compile macros so _TZD never references a non-existent device.
+ */
+#ifdef OP3_QC_PLATFORM_ENABLE
+#ifndef OP3_QC_STAGE1A
+#ifndef OP3_QC_STAGE1B
+    Scope (\_SB)
+    {
+        /* Virtual Silver Cluster (CPU0/CPU1) max TSENS -> passive CPU throttle @ 94.85 C */
+        ThermalZone (TZ0)
+        {
+            Name (_HID, "QCOM24AD")
+            Name (_UID, Zero)
+            Name (_TZD, Package ()
+            {
+                \_SB.CPU0,
+#ifndef OP3_DECLARE_BOOT_CPU_ONLY
+                \_SB.CPU1
+#endif
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0E60)  /* 3680 dK = 94.85 C */
+            }
+
+            Name (_TC1, One)
+            Name (_TC2, One)
+            Name (_TSP, One)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+        }
+
+        /* Virtual Silver Cluster max TSENS -> PEP0 thermal mitigation @ 99.85 C */
+        ThermalZone (TZ1)
+        {
+            Name (_HID, "QCOM24AD")
+            Name (_UID, One)
+            Name (_TZD, Package (0x01)
+            {
+                \_SB.PEP0
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0E92)  /* 3730 dK = 99.85 C */
+            }
+
+            Name (_TC1, Zero)
+            Name (_TC2, One)
+            Name (_TSP, 0x0A)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+
+            Method (_DSM, 4, NotSerialized)
+            {
+                If ((Arg0 == ToUUID ("14d399cd-7a27-4b18-8fb4-7cb7b9f4e500")))
+                {
+                    If ((Arg2 == Zero))
+                    {
+                        Return (Buffer (One)
+                        {
+                            0x03
+                        })
+                    }
+
+                    If ((Arg2 == One))
+                    {
+                        Return (0x0A)
+                    }
+                }
+
+                Return (Buffer (One)
+                {
+                    0x00
+                })
+            }
+        }
+
+#ifndef OP3_DECLARE_BOOT_CPU_ONLY
+        /* Virtual Gold Cluster (CPU2[/CPU3]) max TSENS -> passive CPU throttle @ 94.85 C */
+        ThermalZone (TZ2)
+        {
+            Name (_HID, "QCOM24AE")
+            Name (_UID, Zero)
+            Name (_TZD, Package ()
+            {
+                \_SB.CPU2
+#ifdef OP3_DECLARE_CPU3
+                , \_SB.CPU3
+#endif
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0E60)  /* 3680 dK = 94.85 C */
+            }
+
+            Name (_TC1, One)
+            Name (_TC2, One)
+            Name (_TSP, One)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+
+            Method (_DSM, 4, NotSerialized)
+            {
+                If ((Arg0 == ToUUID ("14d399cd-7a27-4b18-8fb4-7cb7b9f4e500")))
+                {
+                    If ((Arg2 == Zero))
+                    {
+                        Return (Buffer (One)
+                        {
+                            0x03
+                        })
+                    }
+
+                    If ((Arg2 == One))
+                    {
+                        Return (Zero)
+                    }
+                }
+
+                Return (Buffer (One)
+                {
+                    0x00
+                })
+            }
+        }
+#endif
+
+        /* Virtual Gold Cluster max TSENS -> PEP0 thermal mitigation @ 99.85 C */
+        ThermalZone (TZ3)
+        {
+            Name (_HID, "QCOM24AE")
+            Name (_UID, One)
+            Name (_TZD, Package (0x01)
+            {
+                \_SB.PEP0
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0E92)  /* 3730 dK = 99.85 C */
+            }
+
+            Name (_TC1, Zero)
+            Name (_TC2, One)
+            Name (_TSP, One)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+        }
+
+#ifdef OP3_GPU_ENABLE
+        /* Physical TSENS sensor 14 (GPU0) -> Adreno 530 passive throttle @ 79.85 C */
+        ThermalZone (TZ20)
+        {
+            Name (_HID, "QCOM24AB")
+            Name (_UID, Zero)
+            Name (_TZD, Package (0x01)
+            {
+                \_SB.GPU0
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0DCA)  /* 3530 dK = 79.85 C */
+            }
+
+            Name (_TC1, One)
+            Name (_TC2, 0x02)
+            Name (_TSP, 0x02)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+        }
+
+        /* Physical TSENS sensor 15 (GPU1) -> Adreno 530 passive throttle @ 79.85 C */
+        ThermalZone (TZ21)
+        {
+            Name (_HID, "QCOM24AC")
+            Name (_UID, Zero)
+            Name (_TZD, Package (0x01)
+            {
+                \_SB.GPU0
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0DCA)  /* 3530 dK = 79.85 C */
+            }
+
+            Name (_TC1, One)
+            Name (_TC2, 0x02)
+            Name (_TSP, 0x02)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+        }
+#endif
+
+        /* Physical TSENS sensor 17 (SoC/CPU) -> CPUs + PEP0 passive throttle @ 104.85 C */
+        ThermalZone (TZ31)
+        {
+            Name (_HID, "QCOM24CC")
+            Name (_UID, Zero)
+            Name (_TZD, Package ()
+            {
+                \_SB.CPU0,
+#ifndef OP3_DECLARE_BOOT_CPU_ONLY
+                \_SB.CPU1,
+                \_SB.CPU2,
+#ifdef OP3_DECLARE_CPU3
+                \_SB.CPU3,
+#endif
+#endif
+                \_SB.PEP0
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0EC4)  /* 3780 dK = 104.85 C */
+            }
+
+            Name (_TC1, One)
+            Name (_TC2, 0x02)
+            Name (_TSP, 0x0A)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+        }
+
+#ifdef OP3_MODEM_ENABLE
+        /* Physical TSENS sensor 20 (Modem) -> AMSS passive throttle @ 94.85 C */
+        ThermalZone (TZ33)
+        {
+            Name (_HID, "QCOM24CF")
+            Name (_UID, One)
+            Name (_TZD, Package (0x01)
+            {
+                \_SB.AMSS
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0E60)  /* 3680 dK = 94.85 C */
+            }
+
+            Name (_TC1, One)
+            Name (_TC2, 0x02)
+            Name (_TSP, 0x0A)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+        }
+#endif
+
+        /* Virtual SoC max TSENS -> system passive @ 104.85 C & critical shutdown @ 114.85 C */
+        ThermalZone (TZ99)
+        {
+            Name (_HID, "QCOM24AF")
+            Name (_UID, 0x64)
+            Name (_TZD, Package ()
+            {
+                \_SB.CPU0,
+#ifndef OP3_DECLARE_BOOT_CPU_ONLY
+                \_SB.CPU1,
+                \_SB.CPU2,
+#ifdef OP3_DECLARE_CPU3
+                \_SB.CPU3,
+#endif
+#endif
+                \_SB.PEP0
+#ifdef OP3_GPU_ENABLE
+                , \_SB.GPU0
+                , \_SB.GPU0.MON0
+#endif
+#ifdef OP3_MODEM_ENABLE
+                , \_SB.AMSS
+                , \_SB.COEX
+#endif
+            })
+            Method (_PSV, 0, NotSerialized)
+            {
+                Return (0x0EC4)  /* 3780 dK = 104.85 C */
+            }
+
+            Method (_CRT, 0, NotSerialized)
+            {
+                Return (0x0F28)  /* 3880 dK = 114.85 C */
+            }
+
+            Name (_TC1, 0x04)
+            Name (_TC2, 0x03)
+            Name (_TSP, 0x0A)
+            Name (_TZP, Zero)
+            Method (_DEP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    \_SB.PEP0
+                })
+            }
+        }
+    }
+#endif
+#endif
+#endif

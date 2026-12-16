@@ -1,0 +1,8 @@
+        Scope (\_SB.PEP0)
+        {
+            Method (EWMD, 0, NotSerialized) { Return (WBRC) }
+            Name (WBRC, Package ()
+            {
+#include "op3_wifi_wbrc.asli"
+            })
+        }

@@ -1,0 +1,16 @@
+Device (TCHP)
+{
+    Name (_HID, "OP3T0001")
+    Name (_UID, Zero)
+    Method (_STA, 0, NotSerialized) { Return (0x0F) }
+    Name (_CRS, ResourceTemplate ()
+    {
+        // BLSP2 QUP6 I2C controller (Synaptics S3718AR @ 0x20)
+        Memory32Fixed (ReadWrite, 0x075BA000, 0x00001000)
+#ifdef OP3_TOUCHKEY_ENABLE
+        // Separate I2C bus for the S1302 below the display.
+        Memory32Fixed (ReadWrite, 0x075B6000, 0x00001000)
+#endif
+        // TLMM GPIO125 (0x0108D000) is owned by GIO0; op3touch maps it directly (read-only use)
+    })
+}

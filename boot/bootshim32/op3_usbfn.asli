@@ -1,0 +1,42 @@
+// OP3 DWC3 peripheral only. QCOM2484 binds ufxsynopsys.Install_Qualcomm.NT.
+        // Never combine with URS0 or a second owner of this DWC3 controller.
+        Device (UFN0)
+        {
+            Name (_HID, "QCOM2484")
+            Name (_CCA, Zero)
+            Name (_DEP, Package () { \_SB.PEP0 })
+            Name (_S0W, 0x03)
+            Name (_CRS, ResourceTemplate ()
+            {
+                // OP3 ssusb@6a00000 core_base includes the Qualcomm wrapper.
+                Memory32Fixed (ReadWrite, 0x06A00000, 0x000FC000)
+                Interrupt (ResourceConsumer, Level, ActiveHigh, Shared,,,)
+                {
+                    0x000000A3
+                }
+                Interrupt (ResourceConsumer, Level, ActiveHigh, SharedAndWake,,,)
+                {
+                    0x000000D4
+                }
+            })
+            // Retain HP's UFX query only. No Type-C policy or ANX7418 data.
+            Method (_DSM, 4, NotSerialized)
+            {
+                If (LEqual (Arg0, ToUUID ("fe56cfeb-49d5-4378-a8a2-2978dbe54ad2")))
+                {
+                    If (LEqual (Arg2, Zero))
+                    {
+                        If (LEqual (Arg1, Zero))
+                        {
+                            Return (Buffer (One) { 0x03 })
+                        }
+                        Return (Buffer (One) { 0x01 })
+                    }
+                    If (LAnd (LEqual (Arg1, Zero), LEqual (Arg2, One)))
+                    {
+                        Return (0x20)
+                    }
+                }
+                Return (Buffer (One) { 0x00 })
+            }
+        }

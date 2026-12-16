@@ -1,0 +1,92 @@
+// OnePlus 3 (MSM8996) SLPI / SSC Subsystem (SCSS) & Sensors Hub (SEN1).
+// Include inside Scope (\_SB) after op3_audio.asli (requires PEP0, PILC, SMD0,
+// RPEN, SSDD, IPC0) under #ifdef OP3_SENSORS_ENABLE.
+//
+// Hardware & DriverDatabase proofs:
+//   - OP3 DTB (op3_dtb00.dts L7851-7876): qcom,ssc@1c00000
+//       interrupts = <0x00 0x186 0x01> -> GIC SPI 0x186 + 32 = 0x1A6 (Edge, ActiveHigh)
+//       qcom,pas-id = <0x0C>, qcom,firmware-name = "slpi", qcom,edge = "dsps"
+//       smp2p-dsps remote-pid = 3, IRQ 0xB2+32 = 0xD2 (already in op3_qc_platform.asli SMD0)
+//       memory-region = peripheral_region@8ea00000 (0x8EA00000..0x91700000);
+//       OP3 qcslpi8996.mbn loads at 0x8EB00000..0x8F500000 (10 MiB, matching qcPILC).
+//   - Run 108 SYSTEM.replayed DriverDatabase:
+//       ACPI\QCOM24C1 -> qcsubsys_ffu8996.inf (qcsubsys8996.sys,
+//                        ScssImagePath = \SystemRoot\system32\qcslpi8996.mbn)
+//       ACPI\QCOM2495 -> qcsensors8996.inf (WUDFRd + qcSensors8996.dll +
+//                        SensorsCx0102 + qcSensor1UM8996.dll)
+//   - Requires staged OP3-signed \Windows\System32\qcslpi8996.mbn (HP's SLPI fails
+//     TZ OEM root-of-trust auth and lacks OP3's LTR-559 ALS/Prox driver) and OP3
+//     \Windows\System32\qcSensorsDefaults.conf.
+
+        Device (SCSS)
+        {
+            Name (_DEP, Package ()
+            {
+                \_SB.PEP0,
+                \_SB.PILC,
+                \_SB.SMD0,
+                \_SB.RPEN,
+                \_SB.SSDD
+            })
+            Name (_HID, "QCOM24C1")
+            Method (_CRS, 0, NotSerialized)
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    // OP3 qcom,ssc@1c00000: SPI 0x186 + 32 = 0x1A6, rising edge
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,,,)
+                    {
+                        0x000001A6
+                    }
+                })
+                Return (RBUF)
+            }
+
+            Method (RPEC, 0, NotSerialized)
+            {
+                Return (Package ()
+                {
+                    ToUUID ("2c17a886-fe66-4e10-a6ec-9e9ea942eb24"),
+                    ToUUID ("e4639fa4-facb-4054-a287-f6803e94b377")
+                })
+            }
+
+            Method (SDCI, 0, NotSerialized)
+            {
+                Return (Package ()
+                {
+                    Package ()
+                    {
+                        ToUUID ("f9d15453-8335-434c-aa72-fcd925f135f3"),
+                        Zero
+                    }
+                })
+            }
+
+            Method (SSRE, 0, NotSerialized)
+            {
+                Return (Package ()
+                {
+                    One
+                })
+            }
+        }
+
+        Device (SEN1)
+        {
+            Name (_DEP, Package ()
+            {
+                \_SB.IPC0,
+                \_SB.SCSS
+            })
+            Name (_HID, "QCOM2495")
+            Method (HARD, 0, NotSerialized)
+            {
+                Return ("8996")
+            }
+
+            Method (PLAT, 0, NotSerialized)
+            {
+                Return ("MTP")
+            }
+        }

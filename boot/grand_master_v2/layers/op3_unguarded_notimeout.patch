@@ -1,0 +1,125 @@
+--- a/native/bootshim32/op3_reset_guard.S
++++ b/native/bootshim32/op3_reset_guard.S
+@@ -86,6 +86,9 @@
+ .global op3_reset_guard_secondary
+ op3_reset_guard_secondary:
+     cpsid if
++#if defined(OP3_GUARD_NO_TIMEOUT) && (defined(OP3_GOP_OOBE_ZOOM) || defined(OP3_GUARD_WATCHDOG_AUDIT) || defined(OP3_GUARD_DEATHWATCH) || defined(OP3_GUARD_UFS_AUDIT))
++#error "OP3_GUARD_NO_TIMEOUT requires plain panel-kick + bugcheck guard (exclusive r8 latch)"
++#endif
+ #if defined(OP3_GUARD_WIDE) && (defined(OP3_GUARD_UFS_AUDIT) || defined(OP3_GUARD_WATCHDOG_AUDIT))
+ #error "OP3_GUARD_WIDE supports only the plain and panel-kick guards"
+ #endif
+@@ -146,6 +149,9 @@
+     mov r4, r9
+     ldr r6, =0x00901014
+     ldr r7, =0x0090201C
++#ifdef OP3_GUARD_NO_TIMEOUT
++    mov r8, #0                     // sticky quiet latch (safe across 15.9 h 75 kHz wrap)
++#endif
+ #ifdef OP3_GOP_OOBE_ZOOM
+     mov r5, r9                     // start copying after the first refresh interval
+ #endif
+@@ -326,9 +332,16 @@
+ #ifdef OP3_GUARD_QUIET_AFTER
+     // After OP3_GUARD_QUIET_AFTER seconds, stop touching framebuffer/MDSS unless
+     // a KeBugCheck2 mailbox ('BGCK') is detected in RAM.
++#ifdef OP3_GUARD_NO_TIMEOUT
++    cmp r8, #0
++    bne op3_bc_beacon_back
++#endif
+     ldr r1, =(OP3_GUARD_QUIET_AFTER * 32)
+     mul r1, r9, r1
+     cmp r0, r1
++#ifdef OP3_GUARD_NO_TIMEOUT
++    movhs r8, #1
++#endif
+     bhs op3_bc_beacon_back
+ #endif
+     b op3_bc_beacon
+@@ -356,9 +369,16 @@
+     cmp r1, r5
+     beq 11f
+ 10:
++#ifdef OP3_GUARD_NO_TIMEOUT
++    cmp r8, #0
++    bne .Lquiet_skip
++#endif
+     ldr r1, =(OP3_GUARD_QUIET_AFTER * 32)
+     mul r1, r9, r1
+     cmp r0, r1
++#ifdef OP3_GUARD_NO_TIMEOUT
++    movhs r8, #1
++#endif
+     bhs .Lquiet_skip
+ 11:
+ #endif
+@@ -384,8 +404,13 @@
+     add r8, r0, r9
+ 2:
+ #endif
++#ifdef OP3_GUARD_NO_TIMEOUT
++    // Unlimited interactive mode: never trigger PSCI SYSTEM_RESET on timer.
++    b op3_reset_guard_counter_poll
++#else
+     cmp r0, r3
+     blo op3_reset_guard_counter_poll
++#endif
+ #ifdef OP3_GUARD_UFS_AUDIT
+     ldr r6, =0x00375004          // GCC UFS GDSCR, AXI CBCR, AHB CBCR
+     mov r5, #10
+--- a/native/bootshim32/build_sec_ae0.sh
++++ b/native/bootshim32/build_sec_ae0.sh
+@@ -183,6 +183,9 @@
+           if [[ -n ${OP3_GUARD_QUIET_AFTER:-} ]]; then
+             guard_flags+=(-DOP3_GUARD_QUIET_AFTER=${OP3_GUARD_QUIET_AFTER})
+           fi
++          if [[ ${OP3_GUARD_NO_TIMEOUT:-0} == 1 ]]; then
++            guard_flags+=(-DOP3_GUARD_NO_TIMEOUT)
++          fi
+           clang --target=armv7-none-eabi -march=armv7-a -nostdlib \
+             "${guard_flags[@]}" -c op3_reset_guard.S -o op3_reset_guard_windows.o
+           extra_objects+=(op3_reset_guard_windows.o)
+@@ -666,6 +669,42 @@
+             if [[ ${OP3_USB_PERIPHERAL:-0} == 1 ]]; then
+               asl_flags+=(-D OP3_USB_PERIPHERAL)
+             fi
++            if [[ ${OP3_SENSORS_ENABLE:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_SENSORS_ENABLE)
++            fi
++            if [[ ${OP3_MODEM_ENABLE:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_MODEM_ENABLE)
++            fi
++            if [[ ${OP3_MODEM_NO_IPA:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_MODEM_NO_IPA)
++            fi
++            if [[ ${OP3_NFC_ENABLE:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_NFC_ENABLE)
++            fi
++            if [[ ${OP3_TOUCHKEY_SPB:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_TOUCHKEY_SPB)
++            fi
++            if [[ ${OP3_CAM_STAGE1:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_CAM_STAGE1)
++            fi
++            if [[ ${OP3_CAM_IMX298:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_CAM_IMX298)
++            fi
++            if [[ ${OP3_CAM_IMX179:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_CAM_IMX179)
++            fi
++            if [[ ${OP3_CAM_AVS0:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_CAM_AVS0)
++            fi
++            if [[ ${OP3_CAM_DUAL_PEP:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_CAM_DUAL_PEP)
++            fi
++            if [[ ${OP3_TSENS_THERMAL:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_TSENS_THERMAL)
++            fi
++            if [[ ${OP3_FPC_WBDI_ENABLE:-0} == 1 ]]; then
++              asl_flags+=(-D OP3_FPC_WBDI_ENABLE)
++            fi
+             if [[ ${OP3_AUDIO_STAGE1A:-0} == 1 ]]; then
+               variant+=-a1a
+               asl_flags+=(-D OP3_AUDIO_STAGE1A)

@@ -1,0 +1,1084 @@
+        Name (WERR, Zero) // Last failed ready poll: 1=common, 2=PHY, 3=link
+        OperationRegion (CP00, SystemMemory, 0x00034400, 0x70)
+        Field (CP00, DWordAcc, NoLock, Preserve)
+        {
+            PPSR,   32,
+            PPDC,   32,
+            PCST,   32,
+            PPUC,   32,
+            Offset (0x18),
+            PCRC,   32,
+            PRQC,   32,
+            PCAC,   32,
+            Offset (0x48),
+            PPRS,   32,
+            PRST,   32,
+            PST1,   32
+        }
+
+        OperationRegion (CP01, SystemMemory, 0x00034000, 0x01C0)
+        Field (CP01, DWordAcc, NoLock, Preserve)
+        {
+            Offset (0x0C),
+            QCB1,   32,
+            QSEC,   32,
+            QAP1,   32,
+            QAP2,   32,
+            QSP1,   32,
+            QSP2,   32,
+            QSS1,   32,
+            QSS2,   32,
+            QPDC,   32,
+            QPDM,   32,
+            QCBE,   32,
+            QCE1,   32,
+            QSCC,   32,
+            QSBE,   32,
+            QPLE,   32,
+            QCVE,   32,
+            QC10,   32,
+            QC20,   32,
+            QC30,   32,
+            QC11,   32,
+            QC21,   32,
+            QC31,   32,
+            QC12,   32,
+            QC22,   32,
+            QC32,   32,
+            QCBT,   32,
+            QCED,   32,
+            QCP0,   32,
+            QCP1,   32,
+            QCP2,   32,
+            QRM0,   32,
+            QRM1,   32,
+            QRM2,   32,
+            QCM0,   32,
+            QCM1,   32,
+            QCM2,   32,
+            QCPC,   32,
+            Offset (0xAC),
+            QSES,   32,
+            QCSS,   32,
+            QCRC,   32,
+            QRS2,   32,
+            QRTC,   32,
+            Offset (0xC4),
+            QRDN,   32,
+            QLCE,   32,
+            Offset (0xD0),
+            QDS0,   32,
+            QDS1,   32,
+            QDS2,   32,
+            QD10,   32,
+            QD20,   32,
+            QD30,   32,
+            QD11,   32,
+            QD21,   32,
+            QD31,   32,
+            QD12,   32,
+            QD22,   32,
+            QD32,   32,
+            Offset (0x108),
+            QIG0,   32,
+            QIG1,   32,
+            Offset (0x124),
+            QVTC,   32,
+            QVTM,   32,
+            QVT1,   32,
+            QVT2,   32,
+            Offset (0x144),
+            QTT1,   32,
+            QTT2,   32,
+            Offset (0x170),
+            QCBC,   32,
+            QCCS,   32,
+            QCHS,   32,
+            Offset (0x184),
+            QCCD,   32,
+            QCSR,   32,
+            QCCE,   32,
+            Offset (0x194),
+            QCCC,   32,
+            QCRO,   32,
+            QSCS,   32,
+            Offset (0x1B8),
+            QCCM,   32
+        }
+
+        OperationRegion (CP02, SystemMemory, 0x00035000, 0x1000)
+        Field (CP02, DWordAcc, NoLock, Preserve)
+        {
+            Offset (0x68),
+            QADE,   32,
+            Offset (0x94),
+            QALM,   32,
+            Offset (0x210),
+            QAGH,   32,
+            Offset (0x21C),
+            QASG,   32,
+            Offset (0x248),
+            QAUS,   32,
+            Offset (0x294),
+            QARI,   32,
+            Offset (0x2C4),
+            QA1L,   32,
+            QA1M,   32,
+            QA2L,   32,
+            QA2M,   32,
+            QAR1,   32,
+            QAR2,   32,
+            QAR3,   32,
+            QAR4,   32,
+            Offset (0x308),
+            QAC1,   32,
+            QAC2,   32,
+            QASE,   32,
+            QASC,   32,
+            QASL,   32,
+            QASD,   32,
+            QARB,   32,
+            Offset (0x400),
+            PASR,   32,
+            PAC1,   32,
+            PASC,   32,
+            Offset (0x428),
+            P3P1,   32,
+            Offset (0x454),
+            PARD,   32,
+            PARI,   32,
+            Offset (0x460),
+            PAS1,   32,
+            Offset (0x46C),
+            PAS4,   32,
+            Offset (0x4A0),
+            PARA,   32,
+            PAWA,   32,
+            PACD,   32,
+            Offset (0x574),
+            PPS0,   32
+        }
+
+        OperationRegion (CP03, SystemMemory, 0x00601000, 0x04)
+        Field (CP03, DWordAcc, NoLock, Preserve)
+        {
+            PDT0,   32
+        }
+
+        OperationRegion (CP04, SystemMemory, 0x0C000000, 0x1004)
+        Field (CP04, DWordAcc, NoLock, Preserve)
+        {
+            Offset (0x04),
+            SCR0,   32,
+            CRI0,   32,
+            Offset (0x18),
+            BNR0,   32,
+            Offset (0x7C),
+            LCA0,   32,
+            LCS0,   32,
+            Offset (0x88),
+            SLC0,   32,
+            Offset (0xA0),
+            LC20,   32,
+            Offset (0x8BC),
+            CSW0,   32,
+            Offset (0x900),
+            IAV0,   32,
+            CR10,   32,
+            CR20,   32,
+            ILB0,   32,
+            IUB0,   32,
+            ILR0,   32,
+            ILT0,   32,
+            IUT0,   32,
+            Offset (0xF24),
+            ESC0,   32,
+            EST0,   32
+        }
+
+        OperationRegion (CP05, SystemMemory, 0x00600000, 0x01B8)
+        Field (CP05, DWordAcc, NoLock, Preserve)
+        {
+            PSC0,   32,
+            Offset (0x24),
+            PPM0,   32,
+            Offset (0x16C),
+            PSL0,   32,
+            Offset (0x174),
+            PMC0,   32,
+            Offset (0x1B0),
+            PLT0,   32
+        }
+
+        OperationRegion (CP06, SystemMemory, 0x0036B000, 0x04)
+        Field (CP06, DWordAcc, NoLock, Preserve)
+        {
+            GPB0,   32
+        }
+
+        Method (CPPU, 0, NotSerialized)
+        {
+            PPDC = One
+            QCBE = 0x1C
+            QCE1 = 0x10
+            QCCS = 0x33
+            QCCC = 0x06
+            QLCE = 0x42
+            QVTM = Zero
+            QVT2 = One
+            QVT1 = 0x3F
+            QTT1 = 0xFF
+            QTT2 = 0x1F
+            QCHS = One
+            QSCS = One
+            QCCE = Zero
+            QCCD = 0x0A
+            QCB1 = 0x09
+            QDS0 = 0x82
+            QD30 = 0x03
+            QD20 = 0x55
+            QD10 = 0x55
+            QC30 = Zero
+            QC20 = 0x1A
+            QC10 = 0x0A
+            QCCS = 0x33
+            QSCC = 0x02
+            QSBE = 0x1F
+            QSES = 0x04
+            QCP0 = 0x0B
+            QRM0 = 0x16
+            QCM0 = 0x28
+            QIG1 = Zero
+            QIG0 = 0x80
+            QSEC = One
+            QSP1 = 0x31
+            QSP2 = One
+            QAP1 = 0x02
+            QAP2 = Zero
+            QSS1 = 0x2F
+            QSS2 = 0x19
+            QRDN = 0x15
+            QCBT = 0x0F
+            QCVE = 0x0F
+            QCED = 0x19
+            QCE1 = 0x10
+            If ((\_SB.SIDV >= 0x00030000))
+            {
+                QCHS = Zero
+                QRDN = 0x40
+                QCCM = 0x63
+            }
+
+            PPSR = Zero
+            PCST = 0x03
+            Local1 = 50
+            Local0 = PPRS /* \_SB_.PPRS */
+            While (((Local0 & One) != One))
+            {
+                If (!Local1)
+                {
+                    WERR = 1
+                    Return (Zero)
+                }
+                Decrement (Local1)
+                Sleep (One)
+                Local0 = PPRS /* \_SB_.PPRS */
+            }
+            Return (One)
+        }
+
+        Method (P0UP, 0, NotSerialized)
+        {
+            PDT0 = 0x04
+            QADE = 0x45
+            QALM = 0x06
+            QASE = 0x1C
+            QASL = 0x17
+            QAR2 = One
+            QAR3 = Zero
+            QAR4 = 0xDB
+            QASG = 0x04
+            QAGH = 0x04
+            PARI = 0x4C
+            QARB = 0x18
+            PARA = Zero
+            PAWA = One
+            PACD = 0x05
+            QAUS = 0x4B
+            QASD = 0x14
+            PARD = 0x05
+            If ((\_SB.SIDV >= 0x00030000))
+            {
+                P3P1 = 0x0E
+                QASL = 0x19
+            }
+
+            PAC1 = 0x02
+            PAS4 = Zero
+            PAS1 = 0xA3
+            PAC1 = 0x03
+            Stall (0x0A)
+            PASR = Zero
+            PASC = 0x0A
+            Local1 = 50
+            Local0 = PPS0 /* \_SB_.PPS0 */
+            While ((Local0 & 0x40))
+            {
+                If (!Local1)
+                {
+                    WERR = 2
+                    Return (Zero)
+                }
+                Decrement (Local1)
+                Sleep (One)
+                Local0 = PPS0 /* \_SB_.PPS0 */
+            }
+            Return (One)
+        }
+
+        Method (LTS0, 0, NotSerialized)
+        {
+            PLT0 = 0x0100
+            Local1 = 200
+            Local0 = EST0 /* \_SB_.EST0 */
+            While (((Local0 & 0x0400) != 0x0400))
+            {
+                If (!Local1)
+                {
+                    WERR = 3
+                    Return (Zero)
+                }
+                Decrement (Local1)
+                Sleep (One)
+                Local0 = EST0 /* \_SB_.EST0 */
+            }
+            Return (One)
+        }
+
+        Method (IAT0, 0, NotSerialized)
+        {
+            IAV0 = One
+            CR10 = 0x04
+            CR20 = 0x80000000
+            ILB0 = 0x0C100000
+            IUB0 = Zero
+            ILR0 = 0x0C100000
+            ILT0 = 0x01000000
+            IUT0 = Zero
+            BNR0 = 0x00010100
+            PSL0 = 0x01000000
+        }
+
+        Method (MSC0, 0, NotSerialized)
+        {
+            Local0 = PMC0 /* \_SB_.PMC0 */
+            Local0 |= 0x10
+            PMC0 = Local0
+            CSW0 = One
+            Local0 = LCA0 /* \_SB_.LCA0 */
+            Local0 |= 0x00400000
+            Local0 &= 0xFFFFFBF0
+            Local0 |= 0x0800
+            Local0 |= 0x02
+            LCA0 = Local0
+            Local0 = CRI0 /* \_SB_.CRI0 */
+            Local0 &= 0xFFFF
+            Local0 |= 0x06040000
+            CRI0 = Local0
+            CSW0 = Zero
+        }
+
+        Method (CPPD, 0, NotSerialized)
+        {
+            PPSR = One
+            PPDC = Zero
+        }
+
+#ifdef OP3_WIFI_COLD
+        Name (G0D3, One)
+#else
+        Name (G0D3, Zero)
+#endif
+        PowerResource (P0ON, 0x05, 0x0001)
+        {
+            Name (_DEP, Package ()  // _DEP: Dependencies
+            {
+                \_SB.GIO0,
+                \_SB.PM01
+            })
+            Method (_STA, 0, NotSerialized)  // _STA: Status
+            {
+                Return (Zero)
+            }
+
+            Method (_ON, 0, NotSerialized)  // _ON_: Power On
+            {
+                If (G0D3)
+                {
+                    If (CMD3) { Return () } // Common PHY must be ready first
+                    If (((PMXV & 0x0100) == 0x0100))
+                    {
+                        If ((\_SB.PM01.AVBL == One))
+                        {
+                            \_SB.PM01.MOD1 = One
+                        }
+
+                        Sleep (0x05)
+                        If ((\_SB.GIO0.GABL == One))
+                        {
+                            \_SB.GIO0.MOD2 = Zero
+                        }
+
+                        If (!\_SB.P0UP ()) { Return () }
+                        Sleep (0x05)
+                        If ((\_SB.GIO0.GABL == One))
+                        {
+                            \_SB.GIO0.MOD2 = One
+                        }
+
+                        If (!\_SB.LTS0 ()) { Return () }
+                        \_SB.IAT0 ()
+                        \_SB.MSC0 ()
+                        G0D3 = Zero
+                    }
+                }
+            }
+
+            Method (_OFF, 0, NotSerialized)  // _OFF: Power Off
+            {
+                If ((G0D3 == Zero))
+                {
+                    If (((PMXV & 0x0100) == 0x0100))
+                    {
+                        Name (PTO0, Zero)
+                        G0D3 = One
+                        Local0 = PSC0 /* \_SB_.PSC0 */
+                        Local0 |= 0x10
+                        PSC0 = Local0
+                        Local0 = ESC0 /* \_SB_.ESC0 */
+                        Local0 |= 0x10
+                        ESC0 = Local0
+                        Local0 = PPM0 /* \_SB_.PPM0 */
+                        While (((Local0 & 0x20) != 0x20))
+                        {
+                            Sleep (0x0A)
+                            PTO0 += One
+                            If ((PTO0 == 0x0A))
+                            {
+                                Break
+                            }
+
+                            Local0 = PPM0 /* \_SB_.PPM0 */
+                        }
+
+                        If ((\_SB.GIO0.GABL == One))
+                        {
+                            \_SB.GIO0.MOD2 = Zero
+                        }
+
+                        PAC1 = Zero
+                        PASC = Zero
+                    }
+                }
+            }
+        }
+
+        PowerResource (P0OF, 0x05, 0x0000)
+        {
+            Name (_DEP, Package ()  // _DEP: Dependencies
+            {
+                \_SB.GIO0,
+                \_SB.PM01
+            })
+            Method (_STA, 0, NotSerialized)  // _STA: Status
+            {
+                Return (Zero)
+            }
+
+            Method (_ON, 0, NotSerialized)  // _ON_: Power On
+            {
+            }
+
+            Method (_OFF, 0, NotSerialized)  // _OFF: Power Off
+            {
+            }
+
+            Method (_RST, 0, NotSerialized)  // _RST: Device Reset
+            {
+                If (((PMXV & 0x0100) == 0x0100))
+                {
+                    GPB0 = One
+                    Sleep (0x02)
+                    GPB0 = Zero
+                    If ((\_SB.PM01.AVBL == One))
+                    {
+                        \_SB.PM01.MOD1 = Zero
+                        Sleep (One)
+                        \_SB.PM01.MOD1 = One
+                    }
+
+                    Sleep (0x05)
+                    If ((\_SB.GIO0.GABL == One))
+                    {
+                        \_SB.GIO0.MOD2 = Zero
+                    }
+
+                    If (!\_SB.P0UP ()) { Return () }
+                    Sleep (0x05)
+                    If ((\_SB.GIO0.GABL == One))
+                    {
+                        \_SB.GIO0.MOD2 = One
+                    }
+
+                    If (!\_SB.LTS0 ()) { Return () }
+                    \_SB.IAT0 ()
+                    \_SB.MSC0 ()
+                }
+            }
+        }
+
+#ifdef OP3_WIFI_COLD
+        Name (CMD3, One)
+#else
+        Name (CMD3, Zero)
+#endif
+        PowerResource (PCOM, 0x05, 0x0000)
+        {
+            Name (_DEP, Package ()  // _DEP: Dependencies
+            {
+                \_SB.GIO0,
+                \_SB.PM01
+            })
+            Method (_STA, 0, NotSerialized)  // _STA: Status
+            {
+                Return (Zero)
+            }
+
+            Method (_ON, 0, NotSerialized)  // _ON_: Power On
+            {
+                If ((CMD3 == One))
+                {
+                    If (!\_SB.CPPU ()) { Return () }
+                    CMD3 = Zero
+                }
+            }
+
+            Method (_OFF, 0, NotSerialized)  // _OFF: Power Off
+            {
+                If ((CMD3 == Zero))
+                {
+                    CMD3 = One
+                    \_SB.CPPD ()
+                }
+            }
+        }
+
+        Device (PCI0)
+        {
+            Name (_DEP, Package ()  // _DEP: Dependencies
+            {
+                \_SB.PEP0,
+                \_SB.GIO0,
+                \_SB.PM01
+            })
+            Name (_CCA, Zero)  // _CCA: Cache Coherency Attribute
+            Name (_HID, EisaId ("PNP0A08") /* PCI Express Bus */)  // _HID: Hardware ID
+            Name (_CID, EisaId ("PNP0A03") /* PCI Bus */)  // _CID: Compatible ID
+            Name (_UID, Zero)  // _UID: Unique ID
+            Name (_SEG, Zero)  // _SEG: PCI Segment
+            Name (_BBN, Zero)  // _BBN: BIOS Bus Number
+            Name (_PRT, Package ()  // _PRT: PCI Routing Table
+            {
+                Package ()
+                {
+                    0xFFFF,
+                    Zero,
+                    Zero,
+                    0x0114
+                },
+
+                Package ()
+                {
+                    0xFFFF,
+                    One,
+                    Zero,
+                    0x0115
+                },
+
+                Package ()
+                {
+                    0xFFFF,
+                    0x02,
+                    Zero,
+                    0x0117
+                },
+
+                Package ()
+                {
+                    0xFFFF,
+                    0x03,
+                    Zero,
+                    0x0118
+                }
+            })
+            Method (_STA, 0, NotSerialized)  // _STA: Status
+            {
+                If ((PMXV == 0xFFFFFFFF))
+                {
+                    Return (Zero)
+                }
+
+                If (((PMXV & 0x0100) == 0x0100))
+                {
+                    Return (0x0F)
+                }
+                Else
+                {
+                    Return (Zero)
+                }
+            }
+
+            Method (_PSC, 0, NotSerialized)  // _PSC: Power State Current
+            {
+                Return (Zero)
+            }
+
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x0C400000,         // Address Base
+                        0x00C00000,         // Address Length
+                        )
+                    WordBusNumber (ResourceProducer, MinFixed, MaxFixed, PosDecode,
+                        0x0000,             // Granularity
+                        0x0000,             // Range Minimum
+                        0x0001,             // Range Maximum
+                        0x0000,             // Translation Offset
+                        0x0002,             // Length
+                        ,, )
+                })
+                Return (RBUF) /* \_SB_.PCI0._CRS.RBUF */
+            }
+
+            Name (SUPP, Zero)
+            Name (CTRL, Zero)
+            Method (_DSW, 3, NotSerialized)  // _DSW: Device Sleep Wake
+            {
+            }
+
+            Method (_OSC, 4, Serialized)  // _OSC: Operating System Capabilities
+            {
+                CreateDWordField (Arg3, Zero, CDW1)
+                If ((Arg0 == ToUUID ("33db4d5b-1ff7-401c-9657-7441c03dd766") /* PCI Host Bridge Device */))
+                {
+                    CreateDWordField (Arg3, 0x04, CDW2)
+                    CreateDWordField (Arg3, 0x08, CDW3)
+                    SUPP = CDW2 /* \_SB_.PCI0._OSC.CDW2 */
+                    CTRL = CDW3 /* \_SB_.PCI0._OSC.CDW3 */
+
+                    CTRL &= 0x15
+                    If ((Arg1 != One))
+                    {
+                        CDW1 |= 0x08
+                    }
+
+                    If ((CDW3 != CTRL))
+                    {
+                        CDW1 |= 0x10
+                    }
+
+                    CDW3 = CTRL /* \_SB_.PCI0.CTRL */
+                    Return (Arg3)
+                }
+                Else
+                {
+                    CDW1 |= 0x04
+                    Return (Arg3)
+                }
+            }
+
+            Method (_DSM, 4, Serialized)  // _DSM: Device-Specific Method
+            {
+                If ((Arg0 == ToUUID ("e5c937d0-3553-4d7a-9117-ea4d19c3434d") /* Device Labeling Interface */))
+                {
+                    While (One)
+                    {
+                        Name (_T_0, 0x00)  // _T_x: Emitted by ASL Compiler, x=0-9, A-Z
+                        _T_0 = ToInteger (Arg2)
+                        If ((_T_0 == Zero))
+                        {
+                            Return (Buffer (0x02)
+                            {
+                                 0xFF, 0x03                                       // ..
+                            })
+                        }
+                        ElseIf ((_T_0 == One))
+                        {
+                            Return (Package ()
+                            {
+                                Package (One)
+                                {
+                                    One
+                                },
+
+                                Package ()
+                                {
+                                    Zero,
+                                    One,
+                                    One
+                                }
+                            })
+                        }
+                        ElseIf ((_T_0 == 0x02))
+                        {
+                            Return (Package (One)
+                            {
+                                Package ()
+                                {
+                                    One,
+                                    0x03,
+                                    Zero,
+                                    0x07
+                                }
+                            })
+                        }
+                        ElseIf ((_T_0 == 0x03))
+                        {
+                            Return (Package (One)
+                            {
+                                Zero
+                            })
+                        }
+                        ElseIf ((_T_0 == 0x04))
+                        {
+                            Return (Package ()
+                            {
+                                Package (One)
+                                {
+                                    Zero
+                                },
+
+                                Package ()
+                                {
+                                    One,
+                                    0x03,
+                                    Zero,
+                                    0x07
+                                }
+                            })
+                        }
+                        ElseIf ((_T_0 == 0x05))
+                        {
+                            Return (Package (One)
+                            {
+                                One
+                            })
+                        }
+                        ElseIf ((_T_0 == 0x06))
+                        {
+                            Return (Package ()
+                            {
+                                Package (One)
+                                {
+                                    Zero
+                                },
+
+                                Package (One)
+                                {
+                                    Zero
+                                },
+
+                                Package (One)
+                                {
+                                    Zero
+                                },
+
+                                Package (One)
+                                {
+                                    Zero
+                                }
+                            })
+                        }
+                        ElseIf ((_T_0 == 0x07))
+                        {
+                            Return (Package (One)
+                            {
+                                One
+                            })
+                        }
+                        ElseIf ((_T_0 == 0x08))
+                        {
+                            Return (Package (One)
+                            {
+                                One
+                            })
+                        }
+                        ElseIf ((_T_0 == 0x09))
+                        {
+                            Return (Package ()
+                            {
+                                0xFFFFFFFF,
+                                0xFFFFFFFF,
+                                0xFFFFFFFF,
+                                Zero,
+                                0xFFFFFFFF
+                            })
+                        }
+                        Else
+                        {
+                        }
+
+                        Break
+                    }
+                }
+                Return (Buffer (One) { Zero })
+            }
+
+            Name (_S0W, 0x04)  // _S0W: S0 Device Wake State
+            Name (_PR0, Package ()  // _PR0: Power Resources for D0
+            {
+                \_SB.P0ON,
+                \_SB.PCOM
+            })
+            Name (_PR3, Package ()  // _PR3: Power Resources for D3hot
+            {
+                \_SB.P0ON,
+                \_SB.PCOM
+            })
+            Device (RP1)
+            {
+                Name (_ADR, Zero)  // _ADR: Address
+                Name (_PR0, Package ()  // _PR0: Power Resources for D0
+                {
+                    \_SB.P0OF
+                })
+                Name (_PR3, Package ()  // _PR3: Power Resources for D3hot
+                {
+                    \_SB.P0OF
+                })
+                Name (_PRR, Package ()  // _PRR: Power Resource for Reset
+                {
+                    \_SB.P0OF
+                })
+                Name (_S0W, 0x04)  // _S0W: S0 Device Wake State
+                Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+                {
+                    Name (RBUF, ResourceTemplate ()
+                    {
+                        GpioInt (Edge, ActiveLow, ExclusiveAndWake, PullUp, 0x0000,
+                            "\\_SB.GIO0", 0x00, ResourceConsumer,
+                            )
+                            {   // Pin list
+                                0x0025
+                            }
+                    })
+                    Return (RBUF) /* \_SB_.PCI0.RP1_._CRS.RBUF */
+                }
+
+                Method (_DSM, 4, Serialized)  // _DSM: Device-Specific Method
+                {
+                    If ((Arg0 == ToUUID ("e5c937d0-3553-4d7a-9117-ea4d19c3434d") /* Device Labeling Interface */))
+                    {
+                        While (One)
+                        {
+                            Name (_T_0, 0x00)  // _T_x: Emitted by ASL Compiler, x=0-9, A-Z
+                            _T_0 = ToInteger (Arg2)
+                            If ((_T_0 == Zero))
+                            {
+                                Return (Buffer (0x02)
+                                {
+                                     0x01, 0x03                                       // ..
+                                })
+                            }
+                            ElseIf ((_T_0 == 0x08))
+                            {
+                                Return (Package (One)
+                                {
+                                    One
+                                })
+                            }
+                            ElseIf ((_T_0 == 0x09))
+                            {
+                                Return (Package ()
+                                {
+                                    0xFFFFFFFF,
+                                    0xFFFFFFFF,
+                                    0xFFFFFFFF,
+                                    Zero,
+                                    0xFFFFFFFF
+                                })
+                            }
+                            Else
+                            {
+                            }
+
+                            Break
+                        }
+                    }
+                    Return (Buffer (One) { Zero })
+                }
+
+                Device (ENDP)
+                {
+                    Name (_ADR, Zero)  // _ADR: Address
+                    Name (WLSR, Zero)
+                    Method (WLMR, 1, NotSerialized)
+                    {
+                        WLSR = Arg0
+                    }
+
+
+                }
+            }
+        }
+
+                    Scope (\_SB.PEP0)
+                    {
+                        Method (WLRS, 0, NotSerialized)
+                        {
+                            Return (\_SB.PCI0.RP1.ENDP.WLSR)
+                        }
+                    }
+
+        Scope (\_SB.PM01)
+        {
+            OperationRegion (WLEN, GeneralPurposeIo, Zero, One)
+            Field (WLEN, ByteAcc, NoLock, Preserve)
+            {
+                Connection (GpioIo (Exclusive, PullNone, 0, 0, IoRestrictionNone,
+                                    "\\_SB.PM01", 0, ResourceConsumer, , )
+                            { 0x0638 }),
+                MOD1, 1
+            }
+        }
+
+        Scope (\_SB.GIO0)
+        {
+            OperationRegion (WLPR, GeneralPurposeIo, Zero, One)
+            Field (WLPR, ByteAcc, NoLock, Preserve)
+            {
+                Connection (GpioIo (Exclusive, PullNone, 0, 0, IoRestrictionNone,
+                                    "\\_SB.GIO0", 0, ResourceConsumer, , )
+                            { 0x0023 }),
+                MOD2, 1
+            }
+        }
+
+
+#ifdef OP3_WIFI_MMU9
+        Device (MMU9)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, 0x09)  // _UID: Unique ID
+            Name (_DEP, Package ()  // _DEP: Dependencies
+            {
+                \_SB.PEP0
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x01640000,         // Address Base
+                        0x00020000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000018A,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000183,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000184,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000185,
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("afd7ea4a-f793-4c5e-a8a4-de93460518d5") /* Unknown UUID */)
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x03, 0x08, 0x04, 0x09, 0x04, 0x0A, 0x04         // .......
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x08         // .......
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package ()
+                {
+                    Package ()
+                    {
+                        0xFF,
+                        Zero,
+                        0x0F,
+                        Zero
+                    },
+
+                    Package ()
+                    {
+                        0xFF,
+                        0x10,
+                        0x0F,
+                        One
+                    },
+
+                    Package ()
+                    {
+                        0xFF,
+                        0x20,
+                        0x0F,
+                        0x02
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x00                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU9.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU9.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU9.CLCK.BUFF */
+            }
+        }
+#endif

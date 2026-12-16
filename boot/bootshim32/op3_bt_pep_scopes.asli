@@ -1,0 +1,706 @@
+        // HP PEP tables trimmed to UAR2 and BTH0. DVMM/DVMP already exist.
+        Scope (\_SB.PEP0)
+        {
+            Method (BSMD, 0, NotSerialized)
+            {
+                Return (BSRC)
+            }
+
+            Name (BSRC, Package ()
+            {
+                Package ()
+                {
+                    "DEVICE",
+                    "\\_SB.UAR2",
+                    Package ()
+                    {
+                        "COMPONENT",
+                        Zero,
+                        Package ()
+                        {
+                            "FSTATE",
+                            Zero,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_ahb_clk",
+                                    One,
+                                    Zero,
+                                    0x04
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    One,
+                                    Zero,
+                                    0x04
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "BUSARB",
+                                Package ()
+                                {
+                                    0x03,
+                                    "ICBID_MASTER_BLSP_1",
+                                    "ICBID_SLAVE_EBI1",
+                                    Zero,
+                                    0x0007A120
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "FSTATE",
+                            One,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_ahb_clk",
+                                    0x02,
+                                    Zero,
+                                    0x04
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x02,
+                                    Zero,
+                                    0x04
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "BUSARB",
+                                Package ()
+                                {
+                                    0x03,
+                                    "ICBID_MASTER_BLSP_1",
+                                    "ICBID_SLAVE_EBI1",
+                                    Zero,
+                                    Zero
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            Zero,
+                            Package ()
+                            {
+                                "TLMMGPIO",
+                                Package ()
+                                {
+                                    0x2C,
+                                    Zero,
+                                    0x02,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "TLMMGPIO",
+                                Package ()
+                                {
+                                    0x2B,
+                                    Zero,
+                                    0x02,
+                                    Zero,
+                                    One,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "TLMMGPIO",
+                                Package ()
+                                {
+                                    0x2A,
+                                    Zero,
+                                    0x02,
+                                    Zero,
+                                    One,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "TLMMGPIO",
+                                Package ()
+                                {
+                                    0x29,
+                                    Zero,
+                                    0x02,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            One,
+                            Package ()
+                            {
+                                "TLMMGPIO",
+                                Package ()
+                                {
+                                    0x2C,
+                                    Zero,
+                                    0x02,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "TLMMGPIO",
+                                Package ()
+                                {
+                                    0x2B,
+                                    Zero,
+                                    0x02,
+                                    Zero,
+                                    One,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "TLMMGPIO",
+                                Package ()
+                                {
+                                    0x2A,
+                                    Zero,
+                                    0x02,
+                                    Zero,
+                                    One,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "TLMMGPIO",
+                                Package ()
+                                {
+                                    0x29,
+                                    Zero,
+                                    0x02,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x02,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x00708000,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x03,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x00E10000,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x04,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x00F42400,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x05,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x016E3600,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x06,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x01E84800,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x07,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x02625A00,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x08,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x02DC6C00,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x09,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x030D4000,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x0A,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x03567E00,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x0B,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x03840000,
+                                    0x04
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x0C,
+                            Package ()
+                            {
+                                "CLOCK",
+                                Package ()
+                                {
+                                    "gcc_blsp1_uart2_apps_clk",
+                                    0x03,
+                                    0x03D09000,
+                                    0x04
+                                }
+                            }
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "COMPONENT",
+                        One,
+                        Package ()
+                        {
+                            "FSTATE",
+                            Zero
+                        },
+
+                        Package ()
+                        {
+                            "FSTATE",
+                            One
+                        }
+                    }
+                }
+            })
+        }
+
+        // Add any future PCI0.RP1.ENDP.RES entry to this same WBRC.
+        Scope (\_SB.PEP0)
+        {
+            Method (EWMD, 0, NotSerialized)
+            {
+                Return (WBRC)
+            }
+
+            Name (WBRC, Package ()
+            {
+#ifdef OP3_WIFI_ENABLE
+#include "op3_wifi_wbrc.asli"
+#endif
+                Package ()
+                {
+                    "DEVICE",
+                    "\\_SB.BTH0",
+                    Package ()
+                    {
+                        "COMPONENT",
+                        Zero,
+                        Package ()
+                        {
+                            "FSTATE",
+                            Zero
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        Zero,
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x2C,
+                                Zero,
+                                0x02,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x2B,
+                                Zero,
+                                0x02,
+                                Zero,
+                                One,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x2A,
+                                Zero,
+                                0x02,
+                                Zero,
+                                One,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x29,
+                                Zero,
+                                0x02,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICGPIO",
+                            Package ()
+                            {
+                                "IOCTL_PM_GPIO_CONFIG_DIGITAL_OUTPUT",
+                                Zero,
+                                0x12,
+                                Zero,
+                                0x02,
+                                Zero,
+                                One,
+                                0x04
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_LDO30_A",
+                                One,
+                                0x001B7740,
+                                0x09C4,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DELAY",
+                            Package ()
+                            {
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DISCRETE_VREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_PMIC_GPIO_DV1",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DELAY",
+                            Package ()
+                            {
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICGPIO",
+                            Package ()
+                            {
+                                "IOCTL_PM_GPIO_CONFIG_DIGITAL_OUTPUT",
+                                Zero,
+                                0x12,
+                                Zero,
+                                0x02,
+                                One,
+                                0x03,
+                                0x04
+                            }
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x03,
+                        Package ()
+                        {
+                            "PMICGPIO",
+                            Package ()
+                            {
+                                "IOCTL_PM_GPIO_CONFIG_DIGITAL_OUTPUT",
+                                Zero,
+                                0x12,
+                                Zero,
+                                0x02,
+                                Zero,
+                                One,
+                                0x04
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DISCRETE_VREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_PMIC_GPIO_DV1",
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_LDO30_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x2C,
+                                Zero,
+                                0x02,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x2B,
+                                Zero,
+                                0x02,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x2A,
+                                Zero,
+                                0x02,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x29,
+                                Zero,
+                                0x02,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        }
+                    }
+                }
+            })
+        }

@@ -1,0 +1,56 @@
+        // OP3 PMI8994 haptics, SID 3 peripheral C0. Include in Scope (\_SB).
+        Device (HWN1)
+        {
+            Name (_HID, "QCOM24A4")
+            Name (_UID, One)
+
+            Method (_CRS, 0, NotSerialized)
+            {
+                // HP private SPMI resource, followed by short circuit IRQ 0.
+                Local0 = Buffer (0x0C)
+                {
+                    0x8E, 0x13, 0x00, 0x01, 0x00, 0xC1, 0x02, 0x03,
+                    0xC0, 0x01, 0x00, 0x00
+                }
+                Local1 = Buffer (0x0A) { "\\_SB.SPMI" }
+                Local2 = ResourceTemplate ()
+                {
+                    GpioInt (Level, ActiveHigh, Exclusive, PullNone, 0x0000,
+                        "\\_SB.PM02", 0x00, ResourceConsumer, , ) { 0x0E00 }
+                }
+                Return (Concatenate (Concatenate (Local0, Local1), Local2))
+            }
+
+            Method (HAPI, 0, NotSerialized)
+            {
+                // Last item selects HAPC. Zero would select registry defaults.
+                Return (Package (0x03) { One, One, One })
+            }
+
+            Method (HAPC, 0, NotSerialized)
+            {
+                Return (Package (0x14)
+                {
+                    One,     // VibType, ERM
+                    0x010E,  // VibVmax100, 270 x 10 mV, 116 mV steps
+                    One,     // PeakCurrentLimit, 800 mA
+                    One,     // ShortCircuitDebounce, 8 cycles
+                    One,     // InternalPWMFreq, 505 kHz
+                    One,     // PWMCapacitance, same code
+                    One,     // SlewRate, HP default
+                    One,     // square, driver forces this for ERM
+                    Zero,    // no LRA auto resonance
+                    Zero,    // no LRA high-Z
+                    Zero,    // no LRA calibration
+                    Zero,    // no LRA delay
+                    One,     // auto braking per OP3 DT
+                    0x0F,    // brake pattern [03 03 00 00], two bits each
+                    Zero,    // no maximum-voltage braking
+                    Zero,    // no direct-mode acceleration
+                    Zero,    // no acceleration interval
+                    Zero,    // direct source
+                    Zero,    // software trigger
+                    0x041C   // 5263 us / 5 us per step before trim
+                })
+            }
+        }

@@ -1,0 +1,101 @@
+        // Requires GIO0, PEP0, PMIC and PM01 in this DSDT.
+        Device (UAR2)
+        {
+            Name (_HID, "QCOM2424")  // _HID: Hardware ID
+            Name (_UID, 0x02)  // _UID: Unique ID
+            Name (_CCA, Zero)  // _CCA: Cache Coherency Attribute
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x07570000,         // Address Base
+                        0x00000100,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000008C,
+                    }
+                    GpioInt (Edge, ActiveLow, Exclusive, PullDown, 0x0000,
+                        "\\_SB.GIO0", 0x00, ResourceConsumer,
+                        )
+                        {   // Pin list
+                            0x002A
+                        }
+                })
+                Return (RBUF) /* \_SB_.UAR2._CRS.RBUF */
+            }
+
+            Method (PROP, 0, NotSerialized)
+            {
+                Name (RBUF, Package ()
+                {
+                    "UartClass",
+                    One,
+                    "EnableDma",
+                    Zero,
+                    "BamBase",
+                    0x07544000,
+                    "BamPipeTx",
+                    0x02,
+                    "BamPipeRx",
+                    0x03,
+                    "QgicBase",
+                    0x09BC0000,
+                    "ClkrgmBase",
+                    0x00300000,
+                    "TlmmBase",
+                    0x01010000,
+                    "GpioRfrN",
+                    0x2C,
+                    "GpioCtsN",
+                    0x2B,
+                    "GpioRxData",
+                    0x2A,
+                    "GpioTxData",
+                    0x29
+                })
+                Return (RBUF) /* \_SB_.UAR2.PROP.RBUF */
+            }
+        }
+
+        Device (BTH0)
+        {
+            Name (_HID, "QCOM24B2")  // _HID: Hardware ID
+            Name (_DEP, Package ()  // _DEP: Dependencies
+            {
+                \_SB.PEP0,
+                \_SB.PMIC,
+                \_SB.UAR2
+            })
+            Name (_PRW, Package ()  // _PRW: Power Resources for Wake
+            {
+                Zero,
+                Zero
+            })
+            Name (_S4W, 0x02)  // _S4W: S4 Device Wake State
+            Name (_S0W, 0x02)  // _S0W: S0 Device Wake State
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (PBUF, ResourceTemplate ()
+                {
+                    UartSerialBusV2 (0x0001C200, DataBitsEight, StopBitsOne,
+                        0xC0, LittleEndian, ParityTypeNone, FlowControlHardware,
+                        0x0020, 0x0020, "\\_SB.UAR2",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                    GpioIo (Exclusive, PullDown, 0x0000, 0x0000, IoRestrictionNone,
+                        "\\_SB.PM01", 0x00, ResourceConsumer,
+                        )
+                        {   // Pin list
+                            0x0690
+                        }
+                })
+                Return (PBUF) /* \_SB_.BTH0._CRS.PBUF */
+            }
+
+            Method (_STA, 0, NotSerialized)  // _STA: Status
+            {
+                Return (0x0F)
+            }
+        }

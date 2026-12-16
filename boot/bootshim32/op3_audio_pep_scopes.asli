@@ -1,0 +1,913 @@
+        Scope (\_SB.PEP0)
+        {
+            Method (APMD, 0, NotSerialized)
+            {
+                Return (APCC) /* \_SB_.PEP0.APCC */
+            }
+
+            Name (APCC, Package ()
+            {
+                Package ()
+                {
+                    "DEVICE", 
+                    "\\_SB.ADSP.SLM1.ADCM.AUDD", 
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        Zero, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero, 
+                            Package ()
+                            {
+                                "PMICGPIO", 
+                                Package ()
+                                {
+                                    "IOCTL_PM_GPIO_CONFIG_DIGITAL_OUTPUT", 
+                                    Zero, 
+                                    0x0E, 
+                                    Zero, 
+                                    0x02, 
+                                    0x04, 
+                                    0x03, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "PMICVREGVOTE", 
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_CXO_BUFFERS_DIVCLK1_A", 
+                                    0x06, 
+                                    One, 
+                                    Zero
+                                }
+                            }
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One, 
+                            Package ()
+                            {
+                                "PMICVREGVOTE", 
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_CXO_BUFFERS_DIVCLK1_A", 
+                                    0x06, 
+                                    Zero, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "PMICGPIO", 
+                                Package ()
+                                {
+                                    "IOCTL_PM_GPIO_CONFIG_DIGITAL_OUTPUT", 
+                                    Zero, 
+                                    0x0E, 
+                                    Zero, 
+                                    0x02, 
+                                    0x04, 
+                                    One, 
+                                    Zero
+                                }
+                            }
+                        }, 
+
+                        Package ()
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            Package ()
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                Package ()
+                                {
+                                    "PMICVREGVOTE", 
+                                    Package ()
+                                    {
+                                        "PPP_RESOURCE_ID_SMPS4_A", 
+                                        0x02, 
+                                        0x001B7740, 
+                                        0x000F4240, 
+                                        One, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        0x05, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero
+                                    }
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "PSTATE", 
+                                One, 
+                                Package ()
+                                {
+                                    "PMICVREGVOTE", 
+                                    Package ()
+                                    {
+                                        "PPP_RESOURCE_ID_SMPS4_A", 
+                                        0x02, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        0x05, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero, 
+                                        Zero
+                                    }
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "PREPARE_PSTATE", 
+                                Zero
+                            }, 
+
+                            Package ()
+                            {
+                                "ABANDON_PSTATE", 
+                                One
+                            }
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        One, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero, 
+                            Package ()
+                            {
+                                "PMICVREGVOTE", 
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_BOOST_BYPASS1_B", 
+                                    0x09, 
+                                    0x00325AA0, 
+                                    One, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero
+                                }
+                            }
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One, 
+                            Package ()
+                            {
+                                "PMICVREGVOTE", 
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_BOOST_BYPASS1_B", 
+                                    0x09, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero
+                                }
+                            }
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x02, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x03, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x04, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x05, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x06, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x07, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero 
+                            }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One 
+                            }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x08, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x09, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x0A, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero, 
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x41, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x42, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x44, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    Zero
+                                }
+                            }
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One, 
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x41, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    One, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x42, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    One, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x44, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    One, 
+                                    Zero
+                                }
+                            }
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x0B, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero, 
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x43, 
+                                    One, 
+                                    One, 
+                                    Zero, 
+                                    One, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x42, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x41, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    One, 
+                                    Zero
+                                }
+                            }
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One, 
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x43, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    One, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x42, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    One, 
+                                    Zero
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "TLMMGPIO", 
+                                Package ()
+                                {
+                                    0x41, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    One, 
+                                    Zero
+                                }
+                            }
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x0C, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x0D, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x0E, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x0F, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x10, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x11, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x12, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        0x13, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero, 
+                            Package ()
+                            {
+                                "FOOTSWITCH", 
+                                Package ()
+                                {
+                                    "VDD_MMAGIC_MDSS", 
+                                    One
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "FOOTSWITCH", 
+                                Package ()
+                                {
+                                    "VDD_MDSS", 
+                                    One
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "CLOCK", 
+                                Package ()
+                                {
+                                    "mdss_ahb_clk", 
+                                    One, 
+                                    Zero, 
+                                    One
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "REQUIRED_RESOURCE", 
+                                Package ()
+                                {
+                                    One, 
+                                    "/clk/mmnoc_ahb", 
+                                    0x9C40
+                                }
+                            }
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One, 
+                            Package ()
+                            {
+                                "CLOCK", 
+                                Package ()
+                                {
+                                    "mdss_ahb_clk", 
+                                    0x02, 
+                                    Zero, 
+                                    One
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "FOOTSWITCH", 
+                                Package ()
+                                {
+                                    "VDD_MDSS", 
+                                    0x02
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "FOOTSWITCH", 
+                                Package ()
+                                {
+                                    "VDD_MMAGIC_MDSS", 
+                                    0x02
+                                }
+                            }, 
+
+                            Package ()
+                            {
+                                "REQUIRED_RESOURCE", 
+                                Package ()
+                                {
+                                    One, 
+                                    "/clk/mmnoc_ahb", 
+                                    Zero
+                                }
+                            }
+                        }
+                    }
+                }, 
+
+                Package ()
+                {
+                    "DEVICE", 
+                    "\\_SB.ADSP.SLM1.ADCM.AUDD.MBHC", 
+                    Package ()
+                    {
+                        "COMPONENT", 
+                        Zero, 
+                        Package ()
+                        {
+                            "FSTATE", 
+                            Zero, 
+                            Package ()
+                            {
+                                "PMICVREGVOTE", 
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_BOOST_BYPASS1_B", 
+                                    0x09, 
+                                    0x00325AA0, 
+                                    One, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero
+                                }
+                            }
+                        }, 
+
+                        Package ()
+                        {
+                            "FSTATE", 
+                            One, 
+                            Package ()
+                            {
+                                "PMICVREGVOTE", 
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_BOOST_BYPASS1_B", 
+                                    0x09, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero, 
+                                    Zero
+                                }
+                            }
+                        }
+                    }
+                }
+            })
+        }
+
+#ifndef OP3_AUDIO_NO_SPMD
+        Scope (\_SB.PEP0)
+        {
+            Method (SPMD, 0, NotSerialized)
+            {
+                Return (SPCC)
+            }
+
+            Name (SPCC, Package (0x01)
+            {
+                Package (0x05)
+                {
+                    "DEVICE", 
+                    "\\_SB.ADSP", 
+                    Package (0x05)
+                    {
+                        "COMPONENT", 
+                        Zero, 
+                        Package (0x02)
+                        {
+                            "FSTATE", 
+                            Zero
+                        }, 
+
+                        Package (0x02)
+                        {
+                            "PSTATE", 
+                            Zero
+                        }, 
+
+                        Package (0x02)
+                        {
+                            "PSTATE", 
+                            One
+                        }
+                    }, 
+
+                    Package (0x02)
+                    {
+                        "DSTATE", 
+                        Zero
+                    }, 
+
+                    Package (0x02)
+                    {
+                        "DSTATE", 
+                        0x03
+                    }
+                }, 
+            })
+        }
+#endif
+
+        Scope (\_SB.PEP0)
+        {
+            Method (BPMD, 0, NotSerialized)
+            {
+                Return (BPCC)
+            }
+
+            Name (BPCC, Package ()
+            {
+#ifdef OP3_WIFI_ENABLE
+#include "op3_wifi_bpcc.asli"
+#endif
+                Package (0x07)
+                {
+                    "DEVICE", 
+                    "\\_SB.ADSP.SLM1", 
+                    Package (0x03)
+                    {
+                        "COMPONENT", 
+                        Zero, 
+                        Package (0x02)
+                        {
+                            "FSTATE", 
+                            Zero
+                        }
+                    }, 
+
+                    Package (0x02)
+                    {
+                        "DSTATE", 
+                        Zero
+                    }, 
+
+                    Package (0x02)
+                    {
+                        "DSTATE", 
+                        One
+                    }, 
+
+                    Package (0x02)
+                    {
+                        "DSTATE", 
+                        0x02
+                    }, 
+
+                    Package (0x02)
+                    {
+                        "DSTATE", 
+                        0x03
+                    }
+                }, 
+            })
+        }

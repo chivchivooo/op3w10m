@@ -1,0 +1,27 @@
+--- a/native/bootshim32/op3_minimal_dsdt.asl
++++ b/native/bootshim32/op3_minimal_dsdt.asl
+@@ -62,6 +62,9 @@
+ #ifdef OP3_USB_PERIPHERAL
+ #include "op3_usbfn.asli"
+ #endif
++#ifdef OP3_SENSORS_ENABLE
++#include "op3_scss_sen1.asli"
++#endif
+ #endif
+ #endif
+     }
+--- a/native/bootshim32/op3_audio_pep_scopes.asli
++++ b/native/bootshim32/op3_audio_pep_scopes.asli
+@@ -813,8 +813,11 @@
+                 Return (SPCC)
+             }
+ 
+-            Name (SPCC, Package (0x01)
++            Name (SPCC, Package ()
+             {
++#ifdef OP3_SENSORS_ENABLE
++#include "op3_scss_spcc.asli"
++#endif
+                 Package (0x05)
+                 {
+                     "DEVICE", 

@@ -1,0 +1,163 @@
+        // PMIC time and alarm interface from Elite x3 DSDT, using ABD.ROP1.
+        Device (PMAP)
+        {
+            Name (_DEP, Package (0x03)  // _DEP: Dependencies
+            {
+                \_SB.PMIC,
+                \_SB.ABD,
+                \_SB.SCM0
+            })
+            Name (_HID, "QCOM2457")  // _HID: Hardware ID
+            Method (GEPT, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (0x04){})
+                CreateByteField (BUFF, Zero, STAT)
+                CreateWordField (BUFF, 0x02, DATA)
+                DATA = 0x02
+                Return (DATA) /* \_SB_.PMAP.GEPT.DATA */
+            }
+
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, Buffer (0x02)
+                {
+                     0x79, 0x00                                       // y.
+                })
+                Return (RBUF) /* \_SB_.PMAP._CRS.RBUF */
+            }
+
+            Method (WFHT, 0, NotSerialized)
+            {
+                Name (CFG0, Package (0x03)
+                {
+                    0x03,
+                    0x05,
+                    0x2710
+                })
+                Return (CFG0) /* \_SB_.PMAP.WFHT.CFG0 */
+            }
+
+            Method (IBBT, 0, NotSerialized)
+            {
+                Name (CFG0, Package (0x02)
+                {
+                    0x05,
+                    0x2710
+                })
+                Return (CFG0) /* \_SB_.PMAP.IBBT.CFG0 */
+            }
+        }
+
+        Device (PRTC)
+        {
+            Name (_HID, "ACPI000E" /* Time and Alarm Device */)  // _HID: Hardware ID
+            Name (_DEP, Package () { \_SB.PMAP })
+            Method (_GCP, 0, NotSerialized)  // _GCP: Get Capabilities
+            {
+                Return (0x05)
+            }
+
+            Field (\_SB.ABD.ROP1, BufferAcc, NoLock, Preserve)
+            {
+                Connection (
+                    I2cSerialBusV2 (0x0002, ControllerInitiated, 0x00000000,
+                        AddressingMode7Bit, "\\_SB.ABD",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                ),
+                AccessAs (BufferAcc, AttribRawBytes (0x18)),
+                FLD0,   192
+            }
+
+            Method (_GRT, 0, NotSerialized)  // _GRT: Get Real Time
+            {
+                Name (BUFF, Buffer (0x1A){})
+                CreateField (BUFF, 0x10, 0x80, TME1)
+                CreateField (BUFF, 0x90, 0x20, ACT1)
+                CreateField (BUFF, 0xB0, 0x20, ACW1)
+                BUFF = FLD0 /* \_SB_.PRTC.FLD0 */
+                Return (TME1) /* \_SB_.PRTC._GRT.TME1 */
+            }
+
+            Method (_TIV, 0, NotSerialized)  // _TIV: Timer Values
+            {
+                Name (BUFF, Buffer (0x1A){})
+                CreateField (BUFF, 0x10, 0x80, TME1)
+                CreateField (BUFF, 0x90, 0x20, ACT1)
+                CreateField (BUFF, 0xB0, 0x20, ACW1)
+                BUFF = FLD0 /* \_SB_.PRTC.FLD0 */
+                Return (ACT1) /* \_SB_.PRTC._TIV.ACT1 */
+            }
+
+            Method (_GWS, 0, NotSerialized)  // _GWS: Get Wake Status
+            {
+                Name (BUFF, Buffer (0x1A){})
+                CreateField (BUFF, 0x10, 0x80, TME1)
+                CreateField (BUFF, 0x90, 0x20, ACT1)
+                CreateField (BUFF, 0xB0, 0x20, ACW1)
+                BUFF = FLD0 /* \_SB_.PRTC.FLD0 */
+                Return (ACW1) /* \_SB_.PRTC._GWS.ACW1 */
+            }
+
+            Method (_STV, 2, NotSerialized)  // _STV: Set Timer Value
+            {
+                If ((Arg0 == Zero))
+                {
+                    Name (BUFF, Buffer (0x32){})
+                    CreateByteField (BUFF, Zero, STAT)
+                    CreateField (BUFF, 0x10, 0x80, TME1)
+                    CreateField (BUFF, 0x90, 0x20, ACT1)
+                    CreateField (BUFF, 0xB0, 0x20, ACW1)
+                    ACT1 = Arg1
+                    TME1 = Zero
+                    ACW1 = Zero
+                    BUFF = FLD0 = BUFF /* \_SB_.PRTC._STV.BUFF */
+                    If ((STAT != Zero))
+                    {
+                        Return (One)
+                    }
+
+                    Return (Zero)
+                }
+
+                Return (One)
+            }
+
+            Method (_SRT, 1, NotSerialized)  // _SRT: Set Real Time
+            {
+                Name (BUFF, Buffer (0x32){})
+                CreateByteField (BUFF, Zero, STAT)
+                CreateField (BUFF, 0x10, 0x80, TME1)
+                CreateField (BUFF, 0x90, 0x20, ACT1)
+                CreateField (BUFF, 0xB0, 0x20, ACW1)
+                ACT1 = Zero
+                TME1 = Arg0
+                ACW1 = Zero
+                BUFF = FLD0 = BUFF /* \_SB_.PRTC._SRT.BUFF */
+                If ((STAT != Zero))
+                {
+                    Return (One)
+                }
+
+                Return (Zero)
+            }
+
+            Method (_CWS, 1, NotSerialized)  // _CWS: Clear Wake Alarm Status
+            {
+                Name (BUFF, Buffer (0x32){})
+                CreateByteField (BUFF, Zero, STAT)
+                CreateField (BUFF, 0x10, 0x80, TME1)
+                CreateField (BUFF, 0x90, 0x20, ACT1)
+                CreateField (BUFF, 0xB0, 0x20, ACW1)
+                ACT1 = Zero
+                TME1 = Zero
+                ACW1 = Arg0
+                BUFF = FLD0 = BUFF /* \_SB_.PRTC._CWS.BUFF */
+                If ((STAT != Zero))
+                {
+                    Return (One)
+                }
+
+                Return (Zero)
+            }
+        }

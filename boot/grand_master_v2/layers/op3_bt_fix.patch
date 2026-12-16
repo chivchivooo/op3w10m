@@ -1,0 +1,75 @@
+diff --git a/native/bootshim32/op3_qc_platform.asli b/native/bootshim32/op3_qc_platform.asli
+--- a/native/bootshim32/op3_qc_platform.asli
++++ b/native/bootshim32/op3_qc_platform.asli
+@@ -571,6 +571,14 @@
+             Name (STNX, Package ()
+             {
+                 "DMMS",
++#ifdef OP3_BLUETOOTH
++                "DMSB",
++                "DMWE",
++#else
++#ifdef OP3_WIFI_ENABLE
++                "DMWE",
++#endif
++#endif
+                 "DMPA",
+                 "DMPB",
+                 "DM0G",
+diff --git a/native/bootshim32/op3_bt_pep_scopes.asli b/native/bootshim32/op3_bt_pep_scopes.asli
+--- a/native/bootshim32/op3_bt_pep_scopes.asli
++++ b/native/bootshim32/op3_bt_pep_scopes.asli
+@@ -62,18 +62,8 @@
+                         {
+                             "FSTATE",
+                             One,
+-                            Package ()
+-                            {
+-                                "CLOCK",
+-                                Package ()
+-                                {
+-                                    "gcc_blsp1_ahb_clk",
+-                                    0x02,
+-                                    Zero,
+-                                    0x04
+-                                }
+-                            },
+-
++                            // Keep gcc_blsp1_ahb_clk ungated on UAR2 F1 idle:
++                            // op3touch.sys polls BLSP1_QUP3 (TFA9890 @ 0x07577000) directly.
+                             Package ()
+                             {
+                                 "CLOCK",
+@@ -571,12 +561,13 @@
+                             }
+                         },
+ 
++                        // OP3 DTB rome_vreg specifies startup-delay-us = 4000 (4 ms); PEP DELAY is in ms.
+                         Package ()
+                         {
+                             "DELAY",
+                             Package ()
+                             {
+-                                One
++                                0x05
+                             }
+                         },
+ 
+diff --git a/native/bootshim32/op3_bt.asli b/native/bootshim32/op3_bt.asli
+--- a/native/bootshim32/op3_bt.asli
++++ b/native/bootshim32/op3_bt.asli
+@@ -40,12 +40,8 @@
+                     0x02,
+                     "BamPipeRx",
+                     0x03,
+-                    "QgicBase",
+-                    0x09BC0000,
+-                    "ClkrgmBase",
+-                    0x00300000,
+-                    "TlmmBase",
+-                    0x01010000,
++                    // Legacy MSM8960/8974 debug-dumper bases (QgicBase/ClkrgmBase/TlmmBase) omitted:
++                    // qcuart8996.sys uses 16-byte-stride TLMM math (hits GPIO 1) if WPP dumpers fire.
+                     "GpioRfrN",
+                     0x2C,
+                     "GpioCtsN",

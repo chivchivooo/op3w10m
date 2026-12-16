@@ -1,0 +1,162 @@
+                // Included inside \_SB.PEP0.BSRC (BSMD) when OP3_NFC_ENABLE is defined.
+                // BLSP2 QUP2 (\_SB.I2C8): TLMM GPIO 6/7 (func 3), gcc_blsp2_qup2_i2c_apps_clk 19.2 MHz.
+                // CRITICAL OP3 SAFETY: DSTATE 3 intentionally omits disabling gcc_blsp2_ahb_clk
+                // because op3touch.sys polls BLSP2_QUP6 (0x075BA000, S3718AR) and op3batt.sys polls
+                // BLSP2_QUP1 (0x075B5000, BQ27541) directly on BLSP2.
+                Package ()
+                {
+                    "DEVICE",
+                    "\\_SB.I2C8",
+                    Package ()
+                    {
+                        "COMPONENT",
+                        Zero,
+                        Package ()
+                        {
+                            "FSTATE",
+                            Zero
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        Zero,
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_blsp2_ahb_clk",
+                                One,
+                                0x05F5E100,
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_blsp2_qup2_i2c_apps_clk",
+                                0x08,
+                                0x0124F800,
+                                0x04
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "BUSARB",
+                            Package ()
+                            {
+                                0x03,
+                                "ICBID_MASTER_BLSP_2",
+                                "ICBID_SLAVE_EBI1",
+                                0x0927C000,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x06,
+                                One,
+                                0x03,
+                                One,
+                                0x03,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x07,
+                                One,
+                                0x03,
+                                One,
+                                0x03,
+                                Zero
+                            }
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        One
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x02
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x03,
+                        // gcc_blsp2_ahb_clk intentionally kept ungated on I2C8 D3 idle
+                        // for op3touch.sys (BLSP2_QUP6) and op3batt.sys (BLSP2_QUP1).
+                        Package ()
+                        {
+                            "CLOCK",
+                            Package ()
+                            {
+                                "gcc_blsp2_qup2_i2c_apps_clk",
+                                0x02,
+                                0x0124F800,
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "BUSARB",
+                            Package ()
+                            {
+                                0x03,
+                                "ICBID_MASTER_BLSP_2",
+                                "ICBID_SLAVE_EBI1",
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x07,
+                                Zero,
+                                Zero,
+                                Zero,
+                                0x03,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x06,
+                                Zero,
+                                Zero,
+                                Zero,
+                                0x03,
+                                Zero
+                            }
+                        }
+                    }
+                }

@@ -1,0 +1,197 @@
+// OnePlus 3 (MSM8996) PEP0 SPCC entry for \_SB.AMSS (MPSS Modem Subsystem).
+// Included inside Scope (\_SB.PEP0) Name (SPCC, Package () { ... }) in
+// op3_audio_pep_scopes.asli under #ifdef OP3_MODEM_ENABLE.
+//
+// Verified 100% against OP3 DTB (op3_dtb00.dts):
+//   - pm8994_s7  (PPP_RESOURCE_ID_SMPS7_A): status="okay", 0x000C3500 (800,000 uV)
+//   - pm8994_l12 (PPP_RESOURCE_ID_LDO12_A): status="okay", 0x001B7740 (1,800,000 uV, vdd_pll)
+//   - /pmic/client/rail_cx, /pmic/client/rail_mx, /clk/ipa (0x1D4C)
+
+                Package (0x05)
+                {
+                    "DEVICE",
+                    "\\_SB.AMSS",
+                    Package (0x06)
+                    {
+                        "COMPONENT",
+                        Zero,
+                        Package (0x02)
+                        {
+                            "FSTATE",
+                            Zero
+                        },
+
+                        Package (0x07)
+                        {
+                            "PSTATE",
+                            Zero,
+                            Package (0x02)
+                            {
+                                "PMICVREGVOTE",
+                                Package (0x0E)
+                                {
+                                    "PPP_RESOURCE_ID_SMPS7_A",
+                                    0x02,
+                                    0x000C3500,
+                                    0x002231E8,
+                                    One,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    0x05,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            },
+
+                            Package (0x02)
+                            {
+                                "PMICVREGVOTE",
+                                Package (0x0A)
+                                {
+                                    "PPP_RESOURCE_ID_LDO12_A",
+                                    One,
+                                    0x001B7740,
+                                    0x0002EEAA,
+                                    One,
+                                    Zero,
+                                    One,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            },
+
+                            Package (0x02)
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package (0x03)
+                                {
+                                    One,
+                                    "/pmic/client/rail_cx",
+                                    0x04
+                                }
+                            },
+
+                            Package (0x02)
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package (0x03)
+                                {
+                                    One,
+                                    "/pmic/client/rail_mx",
+                                    0x04
+                                }
+                            },
+
+                            Package (0x02)
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package (0x03)
+                                {
+                                    One,
+                                    "/clk/ipa",
+                                    0x1D4C
+                                }
+                            }
+                        },
+
+                        Package (0x06)
+                        {
+                            "PSTATE",
+                            One,
+                            Package (0x02)
+                            {
+                                "PMICVREGVOTE",
+                                Package (0x0A)
+                                {
+                                    "PPP_RESOURCE_ID_LDO12_A",
+                                    One,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            },
+
+                            Package (0x02)
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package (0x03)
+                                {
+                                    One,
+                                    "/pmic/client/rail_cx",
+                                    Zero
+                                }
+                            },
+
+                            Package (0x02)
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package (0x03)
+                                {
+                                    One,
+                                    "/pmic/client/rail_mx",
+                                    Zero
+                                }
+                            },
+
+                            Package (0x02)
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package (0x03)
+                                {
+                                    One,
+                                    "/clk/ipa",
+                                    Zero
+                                }
+                            }
+                        },
+
+                        Package (0x03)
+                        {
+                            "PSTATE",
+                            0x02,
+                            Package (0x02)
+                            {
+                                "PMICVREGVOTE",
+                                Package (0x0E)
+                                {
+                                    "PPP_RESOURCE_ID_SMPS7_A",
+                                    0x02,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    0x05,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            }
+                        }
+                    },
+
+                    Package (0x02)
+                    {
+                        "DSTATE",
+                        Zero
+                    },
+
+                    Package (0x02)
+                    {
+                        "DSTATE",
+                        0x03
+                    }
+                },

@@ -1,0 +1,95 @@
+        // OnePlus 3 NFC PEP0 scopes:
+        //   1. RPMX ("XMPR" in PEP0.STNX): BBCLK2_A + PM8994 GPIO 10 (0x09) CLK_REQ for \_SB.NFC0
+        //      (exact match to op3_dtb00.dts qcom,clk-src="BBCLK2" & nxp,pn544-clk-gpio = PM8994 GPIO 10).
+        //   2. Standalone BSMD ("DMSB" in PEP0.STNX) when OP3_BLUETOOTH is not defined.
+        Scope (\_SB.PEP0)
+        {
+            Method (RPMX, 0, NotSerialized)
+            {
+                Return (RPXC)
+            }
+
+            Name (RPXC, Package ()
+            {
+                Package ()
+                {
+                    "DEVICE",
+                    "\\_SB.NFC0",
+                    Package ()
+                    {
+                        "DSTATE",
+                        Zero,
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_CXO_BUFFERS_BBCLK2_A",
+                                0x06,
+                                Zero,
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICGPIO",
+                            Package ()
+                            {
+                                "IOCTL_PM_GPIO_CONFIG_DIGITAL_INPUT",
+                                Zero,
+                                0x09,       // PM8994 GPIO 10 (0-based 0x09 = nxp,pn544-clk-gpio)
+                                0x05,       // PULL_NO
+                                0x02,       // VIN2 (1.8V S4)
+                                Zero
+                            }
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x03,
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_CXO_BUFFERS_BBCLK2_A",
+                                0x06,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICGPIO",
+                            Package ()
+                            {
+                                "IOCTL_PM_GPIO_CONFIG_DIGITAL_INPUT",
+                                Zero,
+                                0x09,
+                                0x04,       // PULL_DOWN in D3
+                                0x02,
+                                Zero
+                            }
+                        }
+                    }
+                }
+            })
+        }
+#ifndef OP3_BLUETOOTH
+        Scope (\_SB.PEP0)
+        {
+            Method (BSMD, 0, NotSerialized)
+            {
+                Return (BSRC)
+            }
+
+            Name (BSRC, Package ()
+            {
+#include "op3_nfc_bsmd.asli"
+            })
+        }
+#endif

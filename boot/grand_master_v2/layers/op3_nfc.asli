@@ -1,0 +1,255 @@
+        // OnePlus 3 (A3003) NFC controller: NXP NQ220 (PN548, chip_type=0x08) on BLSP2 QUP2 (0x075B6000).
+        //
+        // CRITICAL BUS-SHARING GUARD:
+        //   BLSP2 QUP2 (0x075B6000, TLMM GPIO 6/7) carries TWO slaves on OnePlus 3:
+        //     - Synaptics S1302 capacitive nav keys @ 0x20 (owned via raw MMIO by OP3T0001 when OP3_TOUCHKEY_ENABLE=1)
+        //     - NXP NQ220 / PN548 NFC controller   @ 0x28 (owned via SpbCx \_SB.I2C8 -> qci2c8996.sys)
+        //   Never assign 0x075B6000 to BOTH OP3T0001 and I2C8 simultaneously (causes PnP Code 12 + QUP2 MMIO race).
+#ifdef OP3_TOUCHKEY_ENABLE
+#error "OP3_NFC_ENABLE conflicts with OP3_TOUCHKEY_ENABLE on BLSP2 QUP2 (0x075B6000). Set OP3_TOUCHKEY_ENABLE=0 for isolated NFC testing, or migrate op3touch S1302 @ 0x20 to SPB \_SB.I2C8 first."
+#endif
+
+        // BLSP2 QUP2 I2C controller (0x075B6000, GSIV 0x86 = SPI 0x66 + 32, TLMM GPIO 6/7).
+        // Configured for PURE PIO mode (FNOC[1]=0x00 -> qci2c8996.sys 0x403f78 skips BAM4 init),
+        // matching OP3 DTB i2c@75b6000 (qcom,disable-dma; 400 kHz; 19.2 MHz core clock).
+        Device (I2C8)
+        {
+            Name (_HID, "QCOM240E")  // qci2c8996.sys (SpbCx)
+            Name (_UID, 0x08)
+            Name (_DEP, Package ()
+            {
+                \_SB.PEP0
+            })
+            Method (_CRS, 0, NotSerialized)
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x075B6000,         // BLSP2 QUP2 base (OP3 op3_dtb00.dts L4163)
+                        0x00000600,
+                        )
+                    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000086,         // GIC SPI 0x66 + 32 = GSIV 0x86
+                    }
+                })
+                Return (RBUF)
+            }
+
+            Method (FNOC, 0, NotSerialized)
+            {
+                // 14-byte qci2c8996.sys config (verified from 0x4051dc & 0x403f6e):
+                //   [0]     = 0x08 (BLSP2 QUP2 instance; must be non-zero)
+                //   [1]     = 0x00 (BAM DMA disabled -> pure PIO mode, skips BAM4 completely)
+                //   [2..5]  = 0x07584000 (BLSP2 BAM phys addr; must be non-zero for 0x405302 check)
+                //   [6..7]  = 0x0F, 0x0E (TX/RX pipes; unused in PIO)
+                //   [8..9]  = 0x0400 (1024)
+                //   [10..13]= 0x0124F800 (19,200,000 Hz core clock)
+                Name (RBUF, Buffer (0x0E)
+                {
+                    0x08, 0x00, 0x00, 0x40, 0x58, 0x07, 0x0F, 0x0E,
+                    0x00, 0x04, 0x00, 0xF8, 0x24, 0x01
+                })
+                Return (RBUF)
+            }
+        }
+
+        // NXP NQ220 / PN548 NFC controller @ 0x28 on \_SB.I2C8.
+        // Bound to inbox W10M UMDF2 driver MsNfcI2c547.dll (NXPPN547.inf -> ACPI\PN547),
+        // which natively supports PN548/NQ220 (chip_type=0x08 @ 0x1000a0e0 & 0x1000a1f0).
+        // SAFETY: Always stage SkipFirmwareDownload=1 in SYSTEM DriverDataBase before booting!
+        //
+        // CRITICAL v2 FIX (Run 126 root cause):
+        //   GeneralPurposeIo OperationRegions & Fields NFPO (VEN GPIO 94) & NFFO (FIRM GPIO 12)
+        //   MUST live inside Scope (\_SB.GIO0) (exact live-proven op3_wifi.asli L957-967 pattern
+        //   and matching HP dsdt.dsl L65316-65355 namespace) so acpi.sys binds them to \_SB.GIO0's
+        //   msgpioclx.sys GPIO OpRegion handler!
+        Scope (\_SB.GIO0)
+        {
+            // OP3 nxp,pn544-ven = TLMM GPIO 94 (0x5E) [VEN power-enable; HP was 0x1B]
+            OperationRegion (NFPO, GeneralPurposeIo, Zero, One)
+            Field (NFPO, ByteAcc, NoLock, Preserve)
+            {
+                Connection (GpioIo (Exclusive, PullDefault, 0x0000, 0x0000, IoRestrictionNone,
+                    "\\_SB.GIO0", 0x00, ResourceConsumer, ,
+                    )
+                    {
+                        0x005E
+                    }),
+                MGPE,   1
+            }
+
+            // OP3 nxp,pn544-fw-dwnld = TLMM GPIO 12 (0x0C) [FIRM/DWL_REQ; HP was 0x19]
+            OperationRegion (NFFO, GeneralPurposeIo, Zero, One)
+            Field (NFFO, ByteAcc, NoLock, Preserve)
+            {
+                Connection (GpioIo (Exclusive, PullDefault, 0x0000, 0x0000, IoRestrictionNone,
+                    "\\_SB.GIO0", 0x00, ResourceConsumer, ,
+                    )
+                    {
+                        0x000C
+                    }),
+                MGFE,   1
+            }
+        }
+
+        Device (NFCD)
+        {
+            // Method form returns exact 5-char PnP HID "PN547" (matching NXPPN547.inf ACPI\PN547)
+            // without triggering iasl Error 6033 on static Name(_HID, "PN547").
+            Method (_HID, 0, NotSerialized) { Return ("PN547") }
+            Method (_CID, 0, NotSerialized) { Return ("ACPIPN547") }
+            Name (_UID, Zero)
+            Name (_DEP, Package ()
+            {
+                \_SB.PEP0,
+                \_SB.ABD,
+                \_SB.PM01,
+                \_SB.I2C8,
+                \_SB.GIO0
+            })
+            Name (_CRS, ResourceTemplate ()
+            {
+                I2cSerialBusV2 (0x0028, ControllerInitiated, 0x00061A80,
+                    AddressingMode7Bit, "\\_SB.I2C8",
+                    0x00, ResourceConsumer, , Exclusive,
+                    )
+                GpioInt (Edge, ActiveHigh, Exclusive, PullDefault, 0x0000,
+                    "\\_SB.GIO0", 0x00, ResourceConsumer, ,
+                    )
+                    {   // OP3 nxp,pn544-irq = TLMM GPIO 9
+                        0x0009
+                    }
+            })
+
+            Method (POON, 0, NotSerialized)
+            {
+                \_SB.GIO0.MGPE = One
+            }
+            Method (POOF, 0, NotSerialized)
+            {
+                \_SB.GIO0.MGPE = Zero
+            }
+            Method (FWON, 0, NotSerialized)
+            {
+                \_SB.GIO0.MGFE = One
+            }
+            Method (FWOF, 0, NotSerialized)
+            {
+                \_SB.GIO0.MGFE = Zero
+            }
+
+            Method (_DSM, 4, NotSerialized)
+            {
+                If ((Arg0 == ToUUID ("a2e7f6c4-9638-4485-9f12-6b4e20b60d63")))
+                {
+                    If ((Arg2 == Zero))
+                    {
+                        // Function 0: QUERY (MsNfcI2c547.dll 0x10005cf6 requires bitmask 0x0F)
+                        If ((Arg1 == One))
+                        {
+                            \_SB.NFCD.FWOF ()
+                            Sleep (0x14)
+                            \_SB.NFCD.POOF ()
+                            Sleep (0x14)
+                            Return (Buffer (One) { 0x0F })
+                        }
+                    }
+
+                    If ((Arg2 == One))
+                    {
+                        // Function 1: SETFWMODE (VEN pulse with FIRM=Arg3)
+                        If ((Arg3 == One))
+                        {
+                            \_SB.NFCD.FWON ()
+                            Sleep (0x14)
+                            \_SB.NFCD.POOF ()
+                            Sleep (0x14)
+                            \_SB.NFCD.POON ()
+                            Sleep (0x14)
+                        }
+                        If ((Arg3 == Zero))
+                        {
+                            \_SB.NFCD.FWOF ()
+                            Sleep (0x14)
+                            \_SB.NFCD.POOF ()
+                            Sleep (0x14)
+                            \_SB.NFCD.POON ()
+                            Sleep (0x14)
+                        }
+                        Return (Zero)
+                    }
+
+                    If ((Arg2 == 0x02))
+                    {
+                        // Function 2: SETPOWERMODE (VEN=Arg3)
+                        If ((Arg3 == One))
+                        {
+                            \_SB.NFCD.POON ()
+                            Sleep (0x14)
+                        }
+                        If ((Arg3 == Zero))
+                        {
+                            \_SB.NFCD.POOF ()
+                            Sleep (0x14)
+                        }
+                        Return (Zero)
+                    }
+
+                    If ((Arg2 == 0x03))
+                    {
+                        // Function 3: EEPROM Config (parsed by MsNfcI2c547.dll 0x10008820):
+                        //   Bytes 00..0F: 16-byte OP3 unique signature (maps to registry GUID
+                        //                 "{0330504f-544e-0220-0800-001920000001}")
+                        //   Bytes 10..18: Universal NXP PN547/PN548/NQ220 BBCLK2 19.2 MHz clock TLVs
+                        //                 (MsNfcI2c547 prepends 0xA0 to each TLV):
+                        //                   02 01 01 -> A0 02 01 01 (CLK_SRC = PLL / external BBCLK2)
+                        //                   03 01 11 -> A0 03 01 11 (CLK_FREQ = 19.2 MHz)
+                        //                   04 01 01 -> A0 04 01 01 (CLK_REQ pin enabled)
+                        //   HP's PN547-only TLVs (A0 66 01 00 and A0 0E 03 02 09 00) are omitted
+                        //   to preserve OnePlus 3's factory PN548/NQ220 RF/PMU calibration.
+                        Return (Buffer (0x19)
+                        {
+                            /* 0000 */  0x01, 0x00, 0x00, 0x20, 0x19, 0x00, 0x00, 0x08,
+                            /* 0008 */  0x20, 0x02, 0x4E, 0x54, 0x4F, 0x50, 0x30, 0x03,
+                            /* 0010 */  0x02, 0x01, 0x01, 0x03, 0x01, 0x11, 0x04, 0x01,
+                            /* 0018 */  0x01
+                        })
+                    }
+                }
+                Return (Buffer (One) { 0x00 })
+            }
+
+            // PEP0 power-state notification for \_SB.NFC0 (BBCLK2 + PM8994 GPIO 10 CLK_REQ)
+            Name (PGID, Buffer (0x0A) { "\\_SB.NFC0" })
+            Name (DBUF, Buffer (0x17){})
+            CreateByteField (DBUF, Zero, STAT)
+            CreateByteField (DBUF, 0x02, DVAL)
+            CreateField (DBUF, 0x18, 0xA0, DEID)
+
+            Method (_S1D, 0, NotSerialized) { Return (0x03) }
+            Method (_S2D, 0, NotSerialized) { Return (0x03) }
+            Method (_S3D, 0, NotSerialized) { Return (0x03) }
+
+            Method (_PS0, 0, NotSerialized)
+            {
+                DEID = Buffer (0x14){}
+                DVAL = Zero
+                DEID = PGID
+                If (\_SB.ABD.AVBL)
+                {
+                    \_SB.PEP0.FLD0 = DBUF
+                }
+            }
+
+            Method (_PS3, 0, NotSerialized)
+            {
+                DEID = Buffer (0x14){}
+                DVAL = 0x03
+                DEID = PGID
+                If (\_SB.ABD.AVBL)
+                {
+                    \_SB.PEP0.FLD0 = DBUF
+                }
+            }
+        }

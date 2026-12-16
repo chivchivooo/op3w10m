@@ -1,0 +1,21 @@
+Device (UFS0)
+{
+    Name (_HID, "QCOM24A5")
+    Name (_CID, "CC_010901")
+    Name (_UID, Zero)
+    Name (_CLS, Package (3) { One, 0x09, One })
+    Name (_CCA, Zero)
+    Method (_STA, 0, NotSerialized) { Return (0x0F) }
+    Name (_CRS, ResourceTemplate ()
+    {
+        // Stock OnePlus 3 ufshc@624000: SPI 265 is GSIV 297.
+#ifdef OP3_UFS_MAP_PHY
+        // storufs accesses the PHY at HCI base + 0x3744.
+        // Include ufshc@624000 and ufsphy@627000 in its contiguous mapping.
+        Memory32Fixed (ReadWrite, 0x00624000, 0x00004000)
+#else
+        Memory32Fixed (ReadWrite, 0x00624000, 0x00002500)
+#endif
+        Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 297 }
+    })
+}

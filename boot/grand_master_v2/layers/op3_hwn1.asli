@@ -1,0 +1,61 @@
+        // OP3 PMI8994 haptics, SID 3 peripheral C0. Include in Scope (\_SB).
+        Device (HWN1)
+        {
+            Name (_HID, "QCOM24A4")
+            Name (_UID, One)
+            Name (_DEP, Package () { \_SB.SPMI })
+
+            Method (_CRS, 0, NotSerialized)
+            {
+                // HP private SPMI resource (Slave 3, Periph 0xC0).
+                // Omit the optional PM02 short-circuit GpioInt (0x0E00):
+                // qcpmic8996.sys misinitializes PMI8994 (model 10) IRQ table
+                // base_slave_id=0 (0x438450) and passes 32-bit 0x0003C014 to
+                // qcspmi8996 (0x40332a), causing CLIENT_EnableInterrupt to fail
+                // (0xC0000001 -> Wdf01000 ConnectInterruptFailed -> 0xC000009E).
+                // qchwnhaptics8996 drives all haptics via SPMI + WdfTimer, and
+                // Wdf01000!FxInterrupt::Connect (0x22324) returns STATUS_SUCCESS
+                // when no Interrupt resource is assigned.
+                Local0 = Buffer (0x0C)
+                {
+                    0x8E, 0x13, 0x00, 0x01, 0x00, 0xC1, 0x02, 0x03,
+                    0xC0, 0x01, 0x00, 0x00
+                }
+                Local1 = Buffer (0x0A) { "\\_SB.SPMI" }
+                Local2 = Buffer (0x02) { 0x79, 0x00 }
+                Return (Concatenate (Concatenate (Local0, Local1), Local2))
+            }
+
+            Method (HAPI, 0, NotSerialized)
+            {
+                // Last item selects HAPC. Zero would select registry defaults.
+                Return (Package (0x03) { One, One, One })
+            }
+
+            Method (HAPC, 0, NotSerialized)
+            {
+                Return (Package (0x14)
+                {
+                    One,     // VibType, ERM
+                    0x010E,  // VibVmax100, 270 x 10 mV, 116 mV steps
+                    One,     // PeakCurrentLimit, 800 mA
+                    One,     // ShortCircuitDebounce, 8 cycles
+                    One,     // InternalPWMFreq, 505 kHz
+                    One,     // PWMCapacitance, same code
+                    One,     // SlewRate, HP default
+                    One,     // square, driver forces this for ERM
+                    Zero,    // no LRA auto resonance
+                    Zero,    // no LRA high-Z
+                    Zero,    // no LRA calibration
+                    Zero,    // no LRA delay
+                    One,     // auto braking per OP3 DT
+                    0x0F,    // brake pattern [03 03 00 00], two bits each
+                    Zero,    // no maximum-voltage braking
+                    Zero,    // no direct-mode acceleration
+                    Zero,    // no acceleration interval
+                    Zero,    // direct source
+                    Zero,    // software trigger
+                    0x041C   // 5263 us / 5 us per step before trim
+                })
+            }
+        }

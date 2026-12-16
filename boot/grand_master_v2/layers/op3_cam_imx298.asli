@@ -1,0 +1,101 @@
+// ============================================================================
+// OnePlus 3 (MSM8996) Stage-2 Rear Camera (Sony IMX298 16 MP) ACPI Device
+// Scope: \_SB (include at DefinitionBlock root alongside op3_cam_stage1.asli)
+//
+// Hardware mapping verified 100% against OP3 stock op3_dtb00.dts (qcom,camera@0)
+// and retail qccamrearsensor_ov16860_16m_bayer8996.sys:
+//   - Sensor:  Sony IMX298 (16 MP 4656x3496, RGGB, 4-lane MIPI CSI-2, settle=14)
+//   - _HID:    "QCOM2434" -> binds to Services\CameraRearSensor
+//              (\SystemRoot\System32\drivers\qccamrearsensor_ov16860_16m_bayer8996.sys
+//               replaced WOF-safely with qccamrearsensor_imx298_op3.sys)
+//   - CSID0:   0x00A30000 len 0x03FF (op3_dtb00.dts qcom,csid@a30000, cell-index=0)
+//              IRQ SPI 0x128 + 32 = GIC GSIV 0x00000148
+//   - CSIPHY0: 0x00A34000 len 0x0FFF (op3_dtb00.dts qcom,csiphy@a34000, cell-index=0)
+//   - CCI:     CCI0 (qcom,cci-master=0, 400 kHz, slave 0x34, chip ID reg 0x0016=0x0298)
+//   - MCLK0:   TLMM GPIO 13 (0x0D) @ 24 MHz (muxed by CAMP FSTATE 0, clocked by CPXC)
+//   - RESET0:  TLMM GPIO 30 (0x1E) (CAMP._CRS index 0; native ov16860/imx298 reset pin!)
+//   - Rails:   LDO23_A (2.80V cam_vaf), LVS1_A (1.80V cam_vio), LDO17_A (2.60V cam_vana),
+//              LDO3_A (1.10V cam_vdig), SMPS5_A (2.15V cam_v_custom1, safe NPA refcount
+//              shared with GPU0 G0MD). ZERO LDO6_A (touchscreen rail)! ZERO GPIO 26!
+//   - GPIO 39: OP3 CAM_VAF0 (VCM/OIS enable) is NOT toggled by IMX298 sensor driver;
+//              op3_audio.asli AUDD._CRS[12] (0x0027) is left untouched for zero audio risk.
+// ============================================================================
+Scope (\_SB)
+{
+        Device (CAMS)
+        {
+            Name (_DEP, Package (0x03)  // _DEP: Dependencies
+            {
+                \_SB.CAMP,
+                \_SB.PEP0,
+                \_SB.ABD
+            })
+            Name (_HID, "QCOM2434")  // _HID: Hardware ID
+            Name (_UID, 0x15)  // _UID: Unique ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00A30000,         // OP3 CSID0 Base (qcom,csid@a30000)
+                        0x000003FF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A34000,         // OP3 CSIPHY0 Base (qcom,csiphy@a34000)
+                        0x00000FFF,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000148,         // OP3 CSID0 IRQ: SPI 0x128 + 32 = GSIV 0x148
+                    }
+                })
+                Return (RBUF) /* \_SB_.CAMS._CRS.RBUF */
+            }
+
+            Name (PGID, Buffer (0x0A)
+            {
+                "\\_SB.CAMS"
+            })
+            // Literal DBFL = 0x17 (23 bytes), ESNL = 0x14 (20 bytes) per Elite x3 DSDT L364-365
+            Name (DBUF, Buffer (0x17){})
+            CreateByteField (DBUF, Zero, STAT)
+            CreateByteField (DBUF, 0x02, DVAL)
+            CreateField (DBUF, 0x18, 0xA0, DEID)
+            Method (_S1D, 0, NotSerialized)  // _S1D: S1 Device State
+            {
+                Return (0x03)
+            }
+
+            Method (_S2D, 0, NotSerialized)  // _S2D: S2 Device State
+            {
+                Return (0x03)
+            }
+
+            Method (_S3D, 0, NotSerialized)  // _S3D: S3 Device State
+            {
+                Return (0x03)
+            }
+
+            Method (_PS0, 0, NotSerialized)  // _PS0: Power State 0
+            {
+                DEID = Buffer (0x14){}
+                DVAL = Zero
+                DEID = PGID /* \_SB_.CAMS.PGID */
+                If (\_SB.ABD.AVBL)
+                {
+                    \_SB.PEP0.FLD0 = DBUF /* \_SB_.CAMS.DBUF */
+                }
+            }
+
+            Method (_PS3, 0, NotSerialized)  // _PS3: Power State 3
+            {
+                DEID = Buffer (0x14){}
+                DVAL = 0x03
+                DEID = PGID /* \_SB_.CAMS.PGID */
+                If (\_SB.ABD.AVBL)
+                {
+                    \_SB.PEP0.FLD0 = DBUF /* \_SB_.CAMS.DBUF */
+                }
+            }
+        }
+}

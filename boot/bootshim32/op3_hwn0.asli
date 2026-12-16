@@ -1,0 +1,31 @@
+        // OP3 PMI8994 RGB indicator, SID 3 peripheral D0. Include in Scope (\_SB).
+        Device (HWN0)
+        {
+            Name (_HID, "QCOM24A3")
+            Name (_UID, Zero)
+
+            Method (HWNL, 0, NotSerialized)
+            {
+                // HP parameters. OP3 uses the same three LPG channels.
+                Return (Package (0x10)
+                {
+                    One, 0x03, 0x019B, 0x14,
+                    0x20, Zero,  // blue,  LPG 0 (B1)
+                    0x40, One,   // green, LPG 1 (B2)
+                    0x80, 0x02,  // red,   LPG 2 (B3)
+                    One, One, One, 0x03, One, One
+                })
+            }
+
+            Method (_CRS, 0, NotSerialized)
+            {
+                Local0 = Buffer (0x0C)
+                {
+                    0x8E, 0x13, 0x00, 0x01, 0x00, 0xC1, 0x02, 0x03,
+                    0xD0, 0x01, 0x00, 0x00
+                }
+                Local1 = Buffer (0x0A) { "\\_SB.SPMI" }
+                Local2 = Buffer (0x02) { 0x79, 0x00 }
+                Return (Concatenate (Concatenate (Local0, Local1), Local2))
+            }
+        }

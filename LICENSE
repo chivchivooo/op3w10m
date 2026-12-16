@@ -1,0 +1,42 @@
+MIT License
+
+Copyright (c) 2026 chivchivooo (Discord: antimonarchist)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+===============================================================================
+Third-Party & Proprietary Binary Non-Redistribution Notice
+===============================================================================
+
+1. The MIT License above applies exclusively to the original clean-room source
+   code, clean-room drivers (op3touch, op3batt, op3fpcwbdi), ACPI ASL/ASLI
+   definitions, build scripts, patchers, tools, and documentation authored for
+   the op3w10m project.
+
+2. Windows 10 Mobile, HP Elite x3 UEFI/drivers/FFU components, Qualcomm SoC
+   drivers/firmware/ACDBs, NXP NFC firmware, Fingerprint Cards adapters, and
+   OnePlus 3 stock Android firmware/DTBs/libraries are the property of their
+   respective owners (Microsoft Corporation, HP Inc., Qualcomm Technologies,
+   NXP Semiconductors, Fingerprint Cards AB, and OnePlus Technology). None of
+   those proprietary binaries are redistributed in this git repository. Users
+   must supply their own legally obtained copies extracted from devices or
+   software they own.
+
+3. `boot/vec32/font8x8_basic.h` is derived from the public-domain 8x8 bitmap
+   font by Daniel Hepper.

@@ -1,0 +1,128 @@
+diff --git a/native/bootshim32/op3_gpu0.asli b/native/bootshim32/op3_gpu0.asli
+--- a/native/bootshim32/op3_gpu0.asli
++++ b/native/bootshim32/op3_gpu0.asli
+@@ -67,13 +67,19 @@
+                         {   // Pin list
+                             0x0008
+                         }
++                    GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
++                        "\\_SB.GIO0", 0x00, ResourceConsumer, ,
++                        )
++                        {   // Pin list
++                            0x001A
++                        }
+                 })
+                 Return (RBUF) /* \_SB_.GPU0._CRS.RBUF */
+             }
+ 
+             Method (RESI, 0, NotSerialized)
+             {
+-                Name (RINF, Package (0x0C)
++                Name (RINF, Package (0x0D)
+                 {
+                     0x03, 
+                     Zero, 
+@@ -144,6 +150,13 @@
+                     {
+                         "RESOURCE", 
+                         "DSI_PANEL_RESET", 
++                        "DISPLAY"
++                    }, 
++
++                    Package (0x03)
++                    {
++                        "RESOURCE", 
++                        "DSI_PANEL_VDDI", 
+                         "DISPLAY"
+                     }
+                 })
+@@ -5556,7 +5569,7 @@
+ 
+             Method (_ROM, 3, NotSerialized)  // _ROM: Read-Only Memory
+             {
+-                Name (PCF1, Buffer (0x1665)
++                Name (PCF1, Buffer (0x16B1)
+                 {
+                     0x3C, 0x3F, 0x78, 0x6D, 0x6C, 0x20, 0x76, 0x65, 0x72, 0x73, 0x69, 0x6F, 0x6E, 0x3D, 0x27, 0x31,
+                     0x2E, 0x30, 0x27, 0x20, 0x65, 0x6E, 0x63, 0x6F, 0x64, 0x69, 0x6E, 0x67, 0x3D, 0x27, 0x75, 0x74,
+@@ -5919,8 +5932,13 @@
+                     0x41, 0x4E, 0x45, 0x4C, 0x5F, 0x52, 0x45, 0x53, 0x45, 0x54, 0x2C, 0x20, 0x30, 0x2C, 0x20, 0x31,
+                     0x30, 0x2C, 0x20, 0x54, 0x72, 0x75, 0x65, 0x3C, 0x2F, 0x44, 0x69, 0x73, 0x70, 0x6C, 0x61, 0x79,
+                     0x31, 0x52, 0x65, 0x73, 0x65, 0x74, 0x31, 0x49, 0x6E, 0x66, 0x6F, 0x3E, 0x0A, 0x20, 0x20, 0x20,
+-                    0x20, 0x3C, 0x2F, 0x47, 0x72, 0x6F, 0x75, 0x70, 0x3E, 0x0A, 0x0A, 0x3C, 0x2F, 0x47, 0x72, 0x6F,
+-                    0x75, 0x70, 0x3E, 0x0A, 0x00
++                    0x20, 0x20, 0x20, 0x20, 0x20, 0x3C, 0x44, 0x69, 0x73, 0x70, 0x6C, 0x61, 0x79, 0x31, 0x50, 0x6F,
++                    0x77, 0x65, 0x72, 0x31, 0x49, 0x6E, 0x66, 0x6F, 0x3E, 0x44, 0x53, 0x49, 0x5F, 0x50, 0x41, 0x4E,
++                    0x45, 0x4C, 0x5F, 0x56, 0x44, 0x44, 0x49, 0x2C, 0x20, 0x31, 0x2C, 0x20, 0x30, 0x2C, 0x20, 0x32,
++                    0x2C, 0x20, 0x35, 0x3C, 0x2F, 0x44, 0x69, 0x73, 0x70, 0x6C, 0x61, 0x79, 0x31, 0x50, 0x6F, 0x77,
++                    0x65, 0x72, 0x31, 0x49, 0x6E, 0x66, 0x6F, 0x3E, 0x0A, 0x20, 0x20, 0x20, 0x20, 0x3C, 0x2F, 0x47,
++                    0x72, 0x6F, 0x75, 0x70, 0x3E, 0x0A, 0x0A, 0x3C, 0x2F, 0x47, 0x72, 0x6F, 0x75, 0x70, 0x3E, 0x0A,
++                    0x00
+                 })
+                 Local2 = PCF1
+                 If ((Arg0 >= SizeOf (Local2)))
+diff --git a/native/bootshim32/op3_gpu_pep_scopes.asli b/native/bootshim32/op3_gpu_pep_scopes.asli
+--- a/native/bootshim32/op3_gpu_pep_scopes.asli
++++ b/native/bootshim32/op3_gpu_pep_scopes.asli
+@@ -156,6 +156,31 @@
+                                         }
+                                     }, 
+ 
++                                    // OP3 oled-vdda (pm8994_s5, 2.15 V, DTB L5152-5167/L15517-15524) OFF
++                                    // Reverse of ON order (entry@1 oled-vdda before entry@0 vddio LDO18_A);
++                                    // qcpep8996!0x544288 requires 14 elements with type=0x02 (SMPS).
++                                    Package ()
++                                    {
++                                        "PMICVREGVOTE", 
++                                        Package ()
++                                        {
++                                            "PPP_RESOURCE_ID_SMPS5_A", 
++                                            0x02, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero, 
++                                            0x05, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero
++                                        }
++                                    }, 
++
+                                     Package ()
+                                     {
+                                         "PMICVREGVOTE", 
+@@ -287,6 +312,29 @@
+                                             One, 
+                                             Zero, 
+                                             One, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero
++                                        }
++                                    }, 
++
++                                    // OP3 oled-vdda (pm8994_s5, 2.15 V = 0x20CE70 uV, 100 mA = 0x186A0 uA) ON
++                                    Package ()
++                                    {
++                                        "PMICVREGVOTE", 
++                                        Package ()
++                                        {
++                                            "PPP_RESOURCE_ID_SMPS5_A", 
++                                            0x02, 
++                                            0x0020CE70, 
++                                            0x000186A0, 
++                                            One, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero, 
++                                            Zero, 
++                                            0x05, 
++                                            Zero, 
+                                             Zero, 
+                                             Zero, 
+                                             Zero

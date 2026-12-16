@@ -1,0 +1,188 @@
+// OnePlus 3 (MSM8996) PEP0 SPCC entry for \_SB.SCSS (SLPI / SSC).
+// Include inside Scope (\_SB.PEP0) Name (SPCC, Package () { ... }) in
+// op3_audio_pep_scopes.asli under #ifdef OP3_SENSORS_ENABLE (same pattern as
+// op3_wifi_bpcc.asli inside BPCC).
+//
+// CRITICAL OnePlus 3 regulator fix (op3_dtb00.dts L5807-5814 & L7855-7862):
+//   - HP Elite x3's \_SB.SCSS SPCC entry voted for LDO26_A, LDO31_A, LVS2_A, /clk/agr2.
+//   - On OnePlus 3, pm8994_l31 (regulator-l31) is status = "disabled" in DTB!
+//   - OP3 qcom,ssc@1c00000 uses ONLY:
+//       vdd_cx-supply = pm8994_l26_corner (LDO26_A, corner = 0x05 NORMAL)
+//       vdd_px-supply = pm8994_lvs2       (LVS2_A, 1.8 V)
+//       aggre2        = /clk/agr2
+//   - PPP_RESOURCE_ID_LDO31_A is therefore OMITTED from all PSTATEs below.
+
+                Package ()
+                {
+                    "DEVICE",
+                    "\\_SB.SCSS",
+                    Package ()
+                    {
+                        "COMPONENT",
+                        Zero,
+                        Package ()
+                        {
+                            "FSTATE",
+                            Zero
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            Zero,
+                            Package ()
+                            {
+                                "PMICVREGVOTE",
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_LDO26_A",
+                                    One,
+                                    Zero,
+                                    Zero,
+                                    One,
+                                    Zero,
+                                    One,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    0x05
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "PMICVREGVOTE",
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_LVS2_A",
+                                    0x04,
+                                    0x001B7740,
+                                    0x6B80,
+                                    One,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package ()
+                                {
+                                    One,
+                                    "/clk/agr2",
+                                    One
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            One,
+                            Package ()
+                            {
+                                "PMICVREGVOTE",
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_LDO26_A",
+                                    One,
+                                    Zero,
+                                    Zero,
+                                    One,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "PMICVREGVOTE",
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_LVS2_A",
+                                    0x04,
+                                    0x001B7740,
+                                    0x6B80,
+                                    One,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package ()
+                                {
+                                    One,
+                                    "/clk/agr2",
+                                    One
+                                }
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PSTATE",
+                            0x02,
+                            Package ()
+                            {
+                                "PMICVREGVOTE",
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_LDO26_A",
+                                    One,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "PMICVREGVOTE",
+                                Package ()
+                                {
+                                    "PPP_RESOURCE_ID_LVS2_A",
+                                    0x04,
+                                    Zero,
+                                    Zero,
+                                    Zero,
+                                    Zero
+                                }
+                            },
+
+                            Package ()
+                            {
+                                "REQUIRED_RESOURCE",
+                                Package ()
+                                {
+                                    0x02,
+                                    "/clk/agr2",
+                                    One
+                                }
+                            }
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        Zero
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x03
+                    }
+                },

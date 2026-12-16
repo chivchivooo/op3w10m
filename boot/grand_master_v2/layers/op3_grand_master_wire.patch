@@ -1,0 +1,132 @@
+--- a/native/bootshim32/op3_minimal_dsdt.asl
++++ b/native/bootshim32/op3_minimal_dsdt.asl
+@@ -65,12 +65,33 @@
+ #ifdef OP3_SENSORS_ENABLE
+ #include "op3_scss_sen1.asli"
+ #endif
++#ifdef OP3_MODEM_ENABLE
++#include "op3_modem_gps.asli"
++#endif
++#ifdef OP3_NFC_ENABLE
++#include "op3_nfc.asli"
++#endif
++#ifdef OP3_FPC_WBDI_ENABLE
++#include "op3_fpnt_op3f1020.asli"
++#endif
+ #endif
+ #endif
+     }
+ #ifdef OP3_QC_PLATFORM_ENABLE
+ #ifndef OP3_QC_STAGE1A
+ #ifndef OP3_QC_STAGE1B
++#ifdef OP3_CAM_STAGE1
++#include "op3_cam_stage1.asli"
++#endif
++#ifdef OP3_CAM_IMX298
++#include "op3_cam_imx298.asli"
++#endif
++#ifdef OP3_CAM_IMX179
++#include "op3_cam_imx179.asli"
++#endif
++#ifdef OP3_CAM_AVS0
++#include "op3_cam_avs0.asli"
++#endif
+ #include "op3_qc_pep_scopes.asli"
+ #ifdef OP3_GPU_ENABLE
+ #include "op3_gpu_pep_scopes.asli"
+@@ -88,8 +109,23 @@
+ #ifdef OP3_USB_PERIPHERAL
+ #include "op3_usbfn_pep_scopes.asli"
+ #endif
++#ifdef OP3_MODEM_ENABLE
++#include "op3_modem_pep_scopes.asli"
++#endif
++#ifdef OP3_NFC_ENABLE
++#include "op3_nfc_pep_scopes.asli"
++#endif
++#ifdef OP3_CAM_STAGE1
++#include "op3_cam_stage1_pep.asli"
++#endif
++#ifdef OP3_CAM_DUAL_PEP
++#include "op3_cam_dual_pep.asli"
++#endif
++#endif
+ #endif
+ #endif
+ #endif
++#ifdef OP3_TSENS_THERMAL
++#include "op3_tsens_thermal.asli"
+ #endif
+ }
+--- a/native/bootshim32/op3_qc_platform.asli
++++ b/native/bootshim32/op3_qc_platform.asli
+@@ -25,8 +25,13 @@
+ #endif
+ #endif
+         Name (PSCI, "000")
++#ifdef OP3_MODEM_ENABLE
++        Name (RMTB, 0x85E00000)
++        Name (RMTX, 0x00200000)
++#else
+         Name (RMTB, 0x00000000)
+         Name (RMTX, 0x00000000)
++#endif
+ #ifdef OP3_WIFI_ENABLE
+         Name (PMXV, 0x00000100)
+ #else
+@@ -579,6 +584,17 @@
+                 "DMWE",
+ #endif
+ #endif
++#ifdef OP3_MODEM_ENABLE
++#ifndef OP3_MODEM_NO_IPA
++                "DMPI",
++#endif
++#endif
++#ifdef OP3_NFC_ENABLE
++#ifndef OP3_BLUETOOTH
++                "DMSB",
++#endif
++                "XMPR",
++#endif
+                 "DMPA",
+                 "DMPB",
+                 "DM0G",
+@@ -591,6 +607,12 @@
+                 "DM7G",
+                 "DM8G",
+                 "DM9G",
++#ifdef OP3_CAM_STAGE1
++                "DMPC",
++#endif
++#ifdef OP3_CAM_DUAL_PEP
++                "XMPC",
++#endif
+ #ifndef OP3_AUDIO_NO_SPMD
+                 "DMPS"
+ #endif
+--- a/native/bootshim32/op3_audio_pep_scopes.asli
++++ b/native/bootshim32/op3_audio_pep_scopes.asli
+@@ -818,6 +818,9 @@
+ #ifdef OP3_SENSORS_ENABLE
+ #include "op3_scss_spcc.asli"
+ #endif
++#ifdef OP3_MODEM_ENABLE
++#include "op3_modem_spcc.asli"
++#endif
+                 Package (0x05)
+                 {
+                     "DEVICE", 
+--- a/native/bootshim32/op3_bt_pep_scopes.asli
++++ b/native/bootshim32/op3_bt_pep_scopes.asli
+@@ -8,6 +8,10 @@
+ 
+             Name (BSRC, Package ()
+             {
++#ifdef OP3_NFC_ENABLE
++#include "op3_nfc_bsmd.asli"
++                ,
++#endif
+                 Package ()
+                 {
+                     "DEVICE",

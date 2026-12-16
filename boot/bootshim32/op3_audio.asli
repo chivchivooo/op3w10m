@@ -1,0 +1,1381 @@
+        Device (PM01)
+        {
+            Name (_HID, "QCOM2458")  // _HID: Hardware ID
+            Name (_UID, One)  // _UID: Unique ID
+            Name (_DEP, Package (One)  // _DEP: Dependencies
+            {
+                \_SB.PMIC 
+            })
+            Name (AVBL, Zero)
+            Method (_REG, 2, NotSerialized)  // _REG: Region Availability
+            {
+                If ((Arg0 == 0x08))
+                {
+                    AVBL = Arg1
+                }
+            }
+
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared,, )
+                    {
+                        0x00000166
+                    }
+                })
+                Return (RBUF) /* \_SB_.PM01._CRS.RBUF */
+            }
+
+            Method (PMIO, 0, NotSerialized)
+            {
+                Name (CFG0, Package (0x0B)
+                {
+                    Zero, 
+                    Zero, 
+                    0x1040, 
+                    0x40, 
+                    0x16, 
+                    0xC0, 
+                    0x08, 
+                    0xA0, 
+                    0x04000000, 
+                    0x01C00000, 
+                    Zero
+                })
+                Return (CFG0) /* \_SB_.PM01.PMIO.CFG0 */
+            }
+
+            Method (_DSM, 4, NotSerialized)  // _DSM: Device-Specific Method
+            {
+                While (One)
+                {
+                    Name (_T_0, Buffer (0x01)  // _T_x: Emitted by ASL Compiler, x=0-9, A-Z
+                    {
+                         0x00                                             // .
+                    })
+                    CopyObject (ToBuffer (Arg0), _T_0) /* \_SB_.PM01._DSM._T_0 */
+                    If ((_T_0 == ToUUID ("4f248f40-d5e2-499f-834c-27758ea1cd3f") /* GPIO Controller */))
+                    {
+                        While (One)
+                        {
+                            Name (_T_1, 0x00)  // _T_x: Emitted by ASL Compiler, x=0-9, A-Z
+                            _T_1 = ToInteger (Arg2)
+                            If ((_T_1 == Zero))
+                            {
+                                Return (Buffer (One)
+                                {
+                                     0x03                                             // .
+                                })
+                            }
+                            ElseIf ((_T_1 == One))
+                            {
+                                Return (Package (0x04)
+                                {
+                                    0x40, 
+                                    0x41, 
+                                    0x1001, 
+                                    0x1002
+                                })
+                            }
+                            Else
+                            {
+                            }
+
+                            Break
+                        }
+                    }
+                    Else
+                    {
+                        Return (Buffer (One)
+                        {
+                             0x00                                             // .
+                        })
+                    }
+
+                    Break
+                }
+            }
+        }
+
+        Device (PM02)
+        {
+            Name (_HID, "QCOM2458")  // _HID: Hardware ID
+            Name (_UID, 0x02)  // _UID: Unique ID
+            Name (_DEP, Package (One)  // _DEP: Dependencies
+            {
+                \_SB.PMIC 
+            })
+            Name (AVBL, Zero)
+            Method (_REG, 2, NotSerialized)  // _REG: Region Availability
+            {
+                If ((Arg0 == 0x08))
+                {
+                    AVBL = Arg1
+                }
+            }
+
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared,, )
+                    {
+                        0x00000166
+                    }
+                })
+                Return (RBUF) /* \_SB_.PM02._CRS.RBUF */
+            }
+
+            Method (PMIO, 0, NotSerialized)
+            {
+                Name (CFG0, Package (0x0B)
+                {
+                    One, 
+                    0x02, 
+                    0x1040, 
+                    0x40, 
+                    0x0A, 
+                    0xC0, 
+                    0x04, 
+                    0xA0, 
+                    0x04000000, 
+                    0x01C00000, 
+                    Zero
+                })
+                Return (CFG0) /* \_SB_.PM02.PMIO.CFG0 */
+            }
+
+            Method (_DSM, 4, NotSerialized)  // _DSM: Device-Specific Method
+            {
+                While (One)
+                {
+                    Name (_T_0, Buffer (0x01)  // _T_x: Emitted by ASL Compiler, x=0-9, A-Z
+                    {
+                         0x00                                             // .
+                    })
+                    CopyObject (ToBuffer (Arg0), _T_0) /* \_SB_.PM02._DSM._T_0 */
+                    If ((_T_0 == ToUUID ("4f248f40-d5e2-499f-834c-27758ea1cd3f") /* GPIO Controller */))
+                    {
+                        While (One)
+                        {
+                            Name (_T_1, 0x00)  // _T_x: Emitted by ASL Compiler, x=0-9, A-Z
+                            _T_1 = ToInteger (Arg2)
+                            If ((_T_1 == Zero))
+                            {
+                                Return (Buffer (One)
+                                {
+                                     0x03                                             // .
+                                })
+                            }
+                            ElseIf ((_T_1 == One))
+                            {
+                                Return (Package (0x02)
+                                {
+                                    0x1001, 
+                                    0x1002
+                                })
+                            }
+                            Else
+                            {
+                            }
+
+                            Break
+                        }
+                    }
+                    Else
+                    {
+                        Return (Buffer (One)
+                        {
+                             0x00                                             // .
+                        })
+                    }
+
+                    Break
+                }
+            }
+        }
+
+        Device (BAM5)
+        {
+            Name (_HID, "QCOM2401")  // _HID: Hardware ID
+            Name (_UID, 0x05)  // _UID: Unique ID
+            Name (_CCA, Zero)  // _CCA: Cache Coherency Attribute
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x09184000,         // Address Base
+                        0x00032000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000000C4
+                    }
+                })
+                Return (RBUF) /* \_SB_.BAM5._CRS.RBUF */
+            }
+        }
+
+        Device (RPEN)
+        {
+            Name (_HID, "QCOM245C")  // _HID: Hardware ID
+        }
+
+        Device (SSDD)
+        {
+            Name (_HID, "QCOM24D4")  // _HID: Hardware ID
+            Name (_DEP, Package (One)  // _DEP: Dependencies
+            {
+                \_SB.SMD0 
+            })
+        }
+
+        Device (MMU7)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, 0x07)  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                \_SB.PEP0 
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x01600000,         // Address Base
+                        0x00020000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001B4
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x00000102
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001A9
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001AA
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001AB
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001AC
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001AD
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001AE
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001AF
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001B0
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001B1
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001B2
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000001B3
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("fa36becf-1aaf-47b1-8857-2132a13b7525") /* Unknown UUID */)
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x19)
+                {
+                    /* 0000 */  0x0C, 0x07, 0x04, 0x07, 0x04, 0x07, 0x04, 0x07,  // ........
+                    /* 0008 */  0x04, 0x07, 0x04, 0x07, 0x04, 0x07, 0x04, 0x07,  // ........
+                    /* 0010 */  0x04, 0x07, 0x04, 0x07, 0x04, 0x07, 0x04, 0x07,  // ........
+                    /* 0018 */  0x04                                             // .
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x10         // .......
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package (0x0C)
+                {
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        One, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x02, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x03, 
+                        Zero, 
+                        0x02
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x04, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x05, 
+                        Zero, 
+                        0x04
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x06, 
+                        Zero, 
+                        0x05
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x07, 
+                        Zero, 
+                        0x06
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x08, 
+                        Zero, 
+                        0x07
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x09, 
+                        Zero, 
+                        0x08
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0A, 
+                        Zero, 
+                        0x09
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0B, 
+                        Zero, 
+                        0x0A
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0C, 
+                        Zero, 
+                        0x0B
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x00                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU7.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU7.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU7.CLCK.BUFF */
+            }
+        }
+
+        Device (IPC0)
+        {
+            Name (_DEP, Package (One)  // _DEP: Dependencies
+            {
+                \_SB.SMD0 
+            })
+            Name (_HID, "QCOM240A")  // _HID: Hardware ID
+        }
+
+#ifndef OP3_AUDIO_STAGE1A
+        Device (ADSP)
+        {
+            Name (_DEP, Package (0x05)  // _DEP: Dependencies
+            {
+                \_SB.PEP0, 
+                \_SB.PILC, 
+                \_SB.SMD0, 
+                \_SB.RPEN, 
+                \_SB.SSDD 
+            })
+            Name (_HID, "QCOM242B")  // _HID: Hardware ID
+#ifdef OP3_AUDIO_ADSP_ONLY
+            Method (CHLD, 0, NotSerialized)
+            {
+                Return (Package (0x00) {})
+            }
+#else
+            Method (CHLD, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    Package (0x05)
+                    {
+                        "ADSP\\QCOM0190", 
+                        0x1D, 
+                        One, 
+                        One, 
+                        One
+                    }
+                })
+            }
+#endif
+
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive,, )
+                    {
+                        0x000000C2
+                    }
+                    Memory32Fixed (ReadWrite,
+                        0x09BC0118,         // Address Base
+                        0x00000004,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x09BC0198,         // Address Base
+                        0x00000004,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x09BC0298,         // Address Base
+                        0x00000004,         // Address Length
+                        )
+                })
+                Return (RBUF) /* \_SB_.ADSP._CRS.RBUF */
+            }
+
+            Method (RPEC, 0, NotSerialized)
+            {
+                Return (Package (0x02)
+                {
+                    ToUUID ("99ca9c16-4e1e-4970-b49e-2ca56753588b") /* Unknown UUID */, 
+                    ToUUID ("56182959-c41e-47a5-9beb-69929d65463c") /* Unknown UUID */
+                })
+            }
+
+            Method (SDCI, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    Package (0x02)
+                    {
+                        ToUUID ("f9d15453-8335-434c-aa72-fcd925f135f3") /* Unknown UUID */, 
+                        Zero
+                    }
+                })
+            }
+
+#ifndef OP3_AUDIO_ADSP_ONLY
+            Device (SLM1)
+            {
+                Name (_ADR, Zero)  // _ADR: Address
+                Name (_CCA, Zero)  // _CCA: Cache Coherency Attribute
+                Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+                {
+                    Name (RBUF, ResourceTemplate ()
+                    {
+                        Memory32Fixed (ReadWrite,
+                            0x091C0000,         // Address Base
+                            0x0002C000,         // Address Length
+                            )
+                        Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive,, )
+                        {
+                            0x000000C3
+                        }
+                    })
+                    Return (RBUF) /* \_SB_.ADSP.SLM1._CRS.RBUF */
+                }
+
+                Method (FNOC, 0, NotSerialized)
+                {
+                    Name (RBUF, Buffer (0x12)
+                    {
+                        /* 0000 */  0x00, 0x00, 0x60, 0x01, 0x17, 0x02, 0x01, 0x00,  // ..`.....
+                        /* 0008 */  0x02, 0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x16,  // ........
+                        /* 0010 */  0x02, 0x41                                       // .A
+                    })
+                    Return (RBUF) /* \_SB_.ADSP.SLM1.FNOC.RBUF */
+                }
+
+                Method (LAVI, 0, NotSerialized)
+                {
+                    Return (Zero)
+                }
+
+                Method (MABH, 0, NotSerialized)
+                {
+                    Return (0x09184000)
+                }
+
+                Method (CHLD, 0, NotSerialized)
+                {
+                    Return (Package (0x01)
+                    {
+                        "SLM1\\QCOM242D"
+                    })
+                }
+
+                Device (ADCM)
+                {
+                    Name (_ADR, Zero)  // _ADR: Address
+                    Name (_DEP, Package (0x01)  // _DEP: Dependencies
+                    {
+                        \_SB.MMU7 
+                    })
+                    Method (SMMU, 0, NotSerialized)
+                    {
+                        Name (CFG, Package (0x01)
+                        {
+                            Package (0x03)
+                            {
+                                One, 
+                                Zero, 
+                                0x1FFFFFFF
+                            }
+                        })
+                        Return (CFG) /* \_SB_.ADSP.SLM1.ADCM.SMMU.CFG_ */
+                    }
+
+                    Method (ACDB, 0, NotSerialized)
+                    {
+                        Name (CFG, Package (0x01)
+                        {
+                            Package (0x04)
+                            {
+                                0x2000, 
+                                0x60, 
+                                Package (0x01)
+                                {
+                                    One
+                                }, 
+
+                                One
+                            }
+                        })
+                        Return (CFG) /* \_SB_.ADSP.SLM1.ADCM.ACDB.CFG_ */
+                    }
+
+                    Method (AVTI, 0, NotSerialized)
+                    {
+                        Name (CFG, Package (0x01)
+                        {
+                            Package (0x04)
+                            {
+                                0x090F7000, 
+                                0x090F7010, 
+                                0x090F700C, 
+                                0x1B
+                            }
+                        })
+                        Return (CFG) /* \_SB_.ADSP.SLM1.ADCM.AVTI.CFG_ */
+                    }
+
+                    Method (DOLI, 0, NotSerialized)
+                    {
+                        Name (CFG, Package (0x01)
+                        {
+                            Package (0x02)
+                            {
+                                0x02, 
+                                Zero
+                            }
+                        })
+                        Return (CFG) /* \_SB_.ADSP.SLM1.ADCM.DOLI.CFG_ */
+                    }
+
+                    Method (MEMI, 0, NotSerialized)
+                    {
+                        Name (CFG, Package (0x01)
+                        {
+                            Package (0x07)
+                            {
+                                0x80000000, 
+                                Zero, 
+                                0xC0000000, 
+                                Zero, 
+                                Zero, 
+                                Zero, 
+                                0x02
+                            }
+                        })
+                        Return (CFG) /* \_SB_.ADSP.SLM1.ADCM.MEMI.CFG_ */
+                    }
+
+                    Method (CPMR, 0, NotSerialized)
+                    {
+                        Name (CFG, Package (0x01)
+                        {
+                            Package (0x06)
+                            {
+                                One, 
+                                ToUUID ("5f51a34c-6834-479d-9ea2-eafa622524ba") /* Unknown UUID */, 
+                                One, 
+                                Zero, 
+                                One, 
+                                0x0008C000
+                            }
+                        })
+                        Return (CFG) /* \_SB_.ADSP.SLM1.ADCM.CPMR.CFG_ */
+                    }
+
+                    Method (CHLD, 0, NotSerialized)
+                    {
+                        Return (Package (0x01)
+                        {
+                            "ADCM\\QCOM242E"
+                        })
+                    }
+
+                    Device (AUDD)
+                    {
+                        Name (_ADR, Zero)  // _ADR: Address
+                        Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+                        {
+                            Name (RBUF, ResourceTemplate ()
+                            {
+                                GpioIo (Exclusive, PullNone, 0x0000, 0x0640, IoRestrictionNone,
+                                    "\\_SB.GIO0", 0x00, ResourceConsumer,
+                                    )
+                                    {   // Pin list
+                                        0x0040
+                                    }
+                                GpioInt (Edge, ActiveHigh, Exclusive, PullDown, 0x0000,
+                                    "\\_SB.GIO0", 0x00, ResourceConsumer,
+                                    )
+                                    {   // Pin list
+                                        0x0036
+                                    }
+                                GpioIo (Exclusive, PullDown, 0x0000, 0x0000, IoRestrictionNone,
+                                    "\\_SB.PM02", 0x00, ResourceConsumer,
+                                    )
+                                    {   // Pin list
+                                        0x0608
+                                    }
+                                GpioIo (Exclusive, PullDown, 0x0000, 0x0000, IoRestrictionNone,
+                                    "\\_SB.PM02", 0x00, ResourceConsumer,
+                                    )
+                                    {   // Pin list
+                                        0x0610
+                                    }
+                                GpioIo (Exclusive, PullDown, 0x0000, 0x0000, IoRestrictionNone,
+                                    "\\_SB.PM01", 0x00, ResourceConsumer,
+                                    )
+                                    {   // Pin list
+                                        0x0660
+                                    }
+                                GpioIo (Exclusive, PullDown, 0x0000, 0x0000, IoRestrictionNone,
+                                    "\\_SB.PM02", 0x00, ResourceConsumer,
+                                    )
+                                    {   // Pin list
+                                        0x0648
+                                    }
+                                GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
+                                    "\\_SB.GIO0", 0x00, ResourceConsumer,
+                                    )
+                                    {   // Pin list
+                                        0x0027
+                                    }
+                                GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
+                                    "\\_SB.GIO0", 0x00, ResourceConsumer,
+                                    )
+                                    {   // Pin list
+                                        0x001C
+                                    }
+                            })
+                            Return (RBUF) /* \_SB_.ADSP.SLM1.ADCM.AUDD._CRS.RBUF */
+                        }
+
+                        Method (BFSZ, 0, NotSerialized)
+                        {
+                            Name (SIZE, Package (0x01)
+                            {
+                                0x0800
+                            })
+                            Return (SIZE) /* \_SB_.ADSP.SLM1.ADCM.AUDD.BFSZ.SIZE */
+                        }
+
+                        Method (PWRC, 0, NotSerialized)
+                        {
+                            Name (PWRA, Package (0x01)
+                            {
+                                0x14
+                            })
+                            Return (PWRA) /* \_SB_.ADSP.SLM1.ADCM.AUDD.PWRC.PWRA */
+                        }
+
+                        Method (BUSI, 0, NotSerialized)
+                        {
+                            Name (BUSS, Package (0x02)
+                            {
+                                Zero, 
+                                Zero
+                            })
+                            Return (BUSS) /* \_SB_.ADSP.SLM1.ADCM.AUDD.BUSI.BUSS */
+                        }
+
+                        Method (WSMI, 0, NotSerialized)
+                        {
+                            Name (WSMD, Package (0x02)
+                            {
+                                Zero, 
+                                0x10
+                            })
+                            Return (WSMD) /* \_SB_.ADSP.SLM1.ADCM.AUDD.WSMI.WSMD */
+                        }
+
+                        Method (CIPI, 0, NotSerialized)
+                        {
+                            Name (CIPD, Package (0x07)
+                            {
+                                0x03, 
+                                One, 
+                                Zero, 
+                                Zero, 
+                                One, 
+                                One, 
+                                One
+                            })
+                            Return (CIPD) /* \_SB_.ADSP.SLM1.ADCM.AUDD.CIPI.CIPD */
+                        }
+
+                        Method (RPNF, 0, NotSerialized)
+                        {
+                            Name (REGV, Package (0x10)
+                            {
+                                Package (0x05)
+                                {
+                                    0x0911A000, 
+                                    One, 
+                                    Zero, 
+                                    0x08, 
+                                    0x1000
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911A000, 
+                                    One, 
+                                    Zero, 
+                                    0x08, 
+                                    0x1001
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911B000, 
+                                    One, 
+                                    Zero, 
+                                    0x08, 
+                                    0x1002
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911B000, 
+                                    One, 
+                                    Zero, 
+                                    0x08, 
+                                    0x1003
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911C000, 
+                                    One, 
+                                    Zero, 
+                                    0x08, 
+                                    0x1004
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911C000, 
+                                    One, 
+                                    Zero, 
+                                    0x08, 
+                                    0x1005
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911D000, 
+                                    One, 
+                                    Zero, 
+                                    0x08, 
+                                    0x1006
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911D000, 
+                                    One, 
+                                    Zero, 
+                                    0x08, 
+                                    0x1007
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911A000, 
+                                    One, 
+                                    One, 
+                                    0x08, 
+                                    0x100A
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911A000, 
+                                    One, 
+                                    One, 
+                                    0x08, 
+                                    0x100B
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911B000, 
+                                    One, 
+                                    One, 
+                                    0x08, 
+                                    0x100C
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911B000, 
+                                    One, 
+                                    One, 
+                                    0x08, 
+                                    0x100D
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911C000, 
+                                    One, 
+                                    One, 
+                                    0x08, 
+                                    0x1012
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911C000, 
+                                    One, 
+                                    One, 
+                                    0x08, 
+                                    0x1013
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911D000, 
+                                    One, 
+                                    One, 
+                                    0x08, 
+                                    0x1014
+                                }, 
+
+                                Package (0x05)
+                                {
+                                    0x0911D000, 
+                                    One, 
+                                    One, 
+                                    0x08, 
+                                    0x1015
+                                }
+                            })
+                            Return (REGV) /* \_SB_.ADSP.SLM1.ADCM.AUDD.RPNF.REGV */
+                        }
+
+                        Method (GPNF, 0, NotSerialized)
+                        {
+                            Name (GPIO, Package (0x07)
+                            {
+                                Package (0x03)
+                                {
+                                    Zero, 
+                                    Zero, 
+                                    Zero
+                                }, 
+
+                                Package (0x03)
+                                {
+                                    One, 
+                                    One, 
+                                    One
+                                }, 
+
+                                Package (0x03)
+                                {
+                                    0x02, 
+                                    0x02, 
+                                    One
+                                }, 
+
+                                Package (0x03)
+                                {
+                                    0x03, 
+                                    0x03, 
+                                    Zero
+                                }, 
+
+                                Package (0x03)
+                                {
+                                    0x04, 
+                                    0x04, 
+                                    Zero
+                                }, 
+
+                                Package (0x03)
+                                {
+                                    0x06, 
+                                    0x05, 
+                                    One
+                                }, 
+
+                                Package (0x03)
+                                {
+                                    0x07, 
+                                    0x06, 
+                                    One
+                                }
+                            })
+                            Return (GPIO) /* \_SB_.ADSP.SLM1.ADCM.AUDD.GPNF.GPIO */
+                        }
+
+                        Method (CHLD, 0, NotSerialized)
+                        {
+                            Name (CH, Package (0x02)
+                            {
+                                "AUDD\\QCOM2468", 
+                                "AUDD\\QCOM2451"
+                            })
+                            Return (CH) /* \_SB_.ADSP.SLM1.ADCM.AUDD.CHLD.CH__ */
+                        }
+
+                        Method (PPNF, 0, NotSerialized)
+                        {
+                            Name (PP, Package (0x02)
+                            {
+                                Package (0x03)
+                                {
+                                    Zero, 
+                                    Package (0x02)
+                                    {
+                                        Zero, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            Zero, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x03)
+                                    {
+                                        One, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            Zero, 
+                                            One
+                                        }, 
+
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            One, 
+                                            One
+                                        }
+                                    }
+                                }, 
+
+                                Package (0x12)
+                                {
+                                    One, 
+                                    Package (0x02)
+                                    {
+                                        0x45, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            Zero, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x46, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x04, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x4A, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x05, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x42, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x07, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x49, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x08, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x4C, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x09, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x4E, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x0A, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x4D, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x0B, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x51, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x0B, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x50, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x0E, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x5E, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x0F, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x5F, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x10, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x60, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x11, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x61, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x12, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x02)
+                                    {
+                                        0x12, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            0x13, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x03)
+                                    {
+                                        0x07, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            Zero, 
+                                            One
+                                        }, 
+
+                                        Package (0x03)
+                                        {
+                                            One, 
+                                            0x07, 
+                                            One
+                                        }
+                                    }, 
+
+                                    Package (0x03)
+                                    {
+                                        0x6B, 
+                                        Package (0x03)
+                                        {
+                                            Zero, 
+                                            Zero, 
+                                            One
+                                        }, 
+
+                                        Package (0x03)
+                                        {
+                                            One, 
+                                            0x07, 
+                                            One
+                                        }
+                                    }
+                                }
+                            })
+                            Return (PP) /* \_SB_.ADSP.SLM1.ADCM.AUDD.PPNF.PP__ */
+                        }
+
+                        Device (MBHC)
+                        {
+                            Name (_ADR, Zero)  // _ADR: Address
+                            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+                            {
+                                Name (RBUF, ResourceTemplate ()
+                                {
+                                    GpioIo (Exclusive, PullDown, 0x0000, 0x0000, IoRestrictionNone,
+                                        "\\_SB.PM01", 0x00, ResourceConsumer,
+                                        )
+                                        {   // Pin list
+                                            0x0508
+                                        }
+                                })
+                                Return (RBUF) /* \_SB_.ADSP.SLM1.ADCM.AUDD.MBHC._CRS.RBUF */
+                            }
+
+                            Method (BFSZ, 0, NotSerialized)
+                            {
+                                Name (SIZE, Package (0x01)
+                                {
+                                    0x0800
+                                })
+                                Return (SIZE) /* \_SB_.ADSP.SLM1.ADCM.AUDD.MBHC.BFSZ.SIZE */
+                            }
+
+                            Method (GPNF, 0, NotSerialized)
+                            {
+                                Name (GPIO, Package (0x01)
+                                {
+                                    Package (0x03)
+                                    {
+                                        One, 
+                                        Zero, 
+                                        Zero
+                                    }
+                                })
+                                Return (GPIO) /* \_SB_.ADSP.SLM1.ADCM.AUDD.MBHC.GPNF.GPIO */
+                            }
+                        }
+
+                        Device (QCRT)
+                        {
+                            Name (_ADR, One)  // _ADR: Address
+                            Method (CPMR, 0, NotSerialized)
+                            {
+                                Name (CFG, Package (0x01)
+                                {
+                                    Package (0x09)
+                                    {
+                                        One, 
+                                        ToUUID ("8c2e4c6c-ba3e-415a-8bc8-33ec5ee7a77c") /* Unknown UUID */, 
+                                        0x02, 
+                                        Zero, 
+                                        0x02, 
+                                        0x0008F000, 
+                                        One, 
+                                        Zero, 
+                                        Zero
+                                    }
+                                })
+                                Return (CFG) /* \_SB_.ADSP.SLM1.ADCM.AUDD.QCRT.CPMR.CFG_ */
+                            }
+                        }
+                    }
+                }
+            }
+#endif
+
+            Method (MANU, 0, NotSerialized)
+            {
+                Name (RBUF, Package (0x01)
+                {
+                    0x06BE0BAF
+                })
+                Return (RBUF)
+            }
+
+            Method (SSRE, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    One
+                })
+            }
+        }
+
+#ifndef OP3_AUDIO_ADSP_ONLY
+        Device (ARPC)
+        {
+            Name (_DEP, Package (0x02)  // _DEP: Dependencies
+            {
+                \_SB.ADSP, 
+                \_SB.SMD0 
+            })
+            Name (_HID, "QCOM248A")  // _HID: Hardware ID
+        }
+#endif
+#endif

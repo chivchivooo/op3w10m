@@ -1,0 +1,98 @@
+// ============================================================================
+// OnePlus 3 (MSM8996) Stage-2 Front Camera (Sony IMX179) ACPI Device
+// Scope: \_SB (include at DefinitionBlock root after op3_cam_stage1.asli)
+//
+// Hardware mapping verified 100% against OP3 stock op3_dtb00.dts:
+//   - Sensor:  Sony IMX179 (8 MP, fixed focus, NO VCM/OIS, NO SMPS5_A)
+//   - _HID:    "QCOM2439" -> binds to Services\CameraFrontSensor
+//              (\SystemRoot\System32\drivers\qccamfrontsensor_imx268_8m_bayer8996.sys)
+//   - CSID1:   0x00A30400 len 0x03FF (op3_dtb00.dts qcom,csid@a30400, cell-index=1)
+//              IRQ SPI 0x129 + 32 = GIC GSIV 0x00000149
+//              (HP Elite x3 CAMF used CSID2 0x00A30800 / GSIV 0x14A!)
+//   - CSIPHY2: 0x00A36000 len 0x0FFF (op3_dtb00.dts qcom,csiphy@a36000, cell-index=2)
+//   - CCI:     CCI1 (qcom,cci-master=1, 400 kHz, slave 0x20, chip ID reg 0x0002=0x0179)
+//              Selected automatically by CAMP.INFO = 0x01010300 (bit 16 = 1)
+//   - MCLK2:   TLMM GPIO 15 (0x0F) @ 24 MHz (muxed by CAMP FSTATE 0, clocked by CPXC)
+//   - RESET2:  TLMM GPIO 23 (0x17) (CAMP._CRS index 1; reached via 1B patch @ 0x41A4E2)
+//   - Rails:   LVS1_A (1.80V), LDO29_A (2.80V), LDO27_A (1.20V) via PEP0.CPMX/CPXC
+//   - _DEP:    Strips HP's \_SB.CAMS dependency (rear camera absent in Stage-2)
+// ============================================================================
+Scope (\_SB)
+{
+        Device (CAMF)
+        {
+            Name (_DEP, Package (0x03)  // _DEP: Dependencies
+            {
+                \_SB.CAMP,
+                \_SB.PEP0,
+                \_SB.ABD
+            })
+            Name (_HID, "QCOM2439")  // _HID: Hardware ID
+            Name (_UID, 0x1A)  // _UID: Unique ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00A30400,         // OP3 CSID1 Base (qcom,csid@a30400)
+                        0x000003FF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A36000,         // OP3 CSIPHY2 Base (qcom,csiphy@a36000)
+                        0x00000FFF,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000149,         // OP3 CSID1 IRQ: SPI 0x129 + 32 = GSIV 0x149
+                    }
+                })
+                Return (RBUF) /* \_SB_.CAMF._CRS.RBUF */
+            }
+
+            Name (PGID, Buffer (0x0A)
+            {
+                "\\_SB.CAMF"
+            })
+            // Literal DBFL = 0x17 (23 bytes), ESNL = 0x14 (20 bytes) per Elite x3 DSDT L364-365
+            Name (DBUF, Buffer (0x17){})
+            CreateByteField (DBUF, Zero, STAT)
+            CreateByteField (DBUF, 0x02, DVAL)
+            CreateField (DBUF, 0x18, 0xA0, DEID)
+            Method (_S1D, 0, NotSerialized)  // _S1D: S1 Device State
+            {
+                Return (0x03)
+            }
+
+            Method (_S2D, 0, NotSerialized)  // _S2D: S2 Device State
+            {
+                Return (0x03)
+            }
+
+            Method (_S3D, 0, NotSerialized)  // _S3D: S3 Device State
+            {
+                Return (0x03)
+            }
+
+            Method (_PS0, 0, NotSerialized)  // _PS0: Power State 0
+            {
+                DEID = Buffer (0x14){}
+                DVAL = Zero
+                DEID = PGID /* \_SB_.CAMF.PGID */
+                If (\_SB.ABD.AVBL)
+                {
+                    \_SB.PEP0.FLD0 = DBUF /* \_SB_.CAMF.DBUF */
+                }
+            }
+
+            Method (_PS3, 0, NotSerialized)  // _PS3: Power State 3
+            {
+                DEID = Buffer (0x14){}
+                DVAL = 0x03
+                DEID = PGID /* \_SB_.CAMF.PGID */
+                If (\_SB.ABD.AVBL)
+                {
+                    \_SB.PEP0.FLD0 = DBUF /* \_SB_.CAMF.DBUF */
+                }
+            }
+        }
+}

@@ -1,0 +1,763 @@
+// ============================================================================
+
+// OnePlus 3 (MSM8996) Stage-1 Camera Infrastructure + PMI8994 Flashlight ASL
+
+// Scope: \_SB (include at DefinitionBlock root (self-contained Scope (\_SB)) alongside existing MMU0/3/4/6/7)
+
+// Devices: MMU1 (VFE SMMU), MMU2 (JPEG SMMU), CAMP (CCI/CAMSS, OP3 GPIOs),
+
+//          VFE0 (ISP/ISPIF/CPP/FD), JPGE (JPEG HW), FLSH (PMI8994 Lamp)
+
+// Explicitly EXCLUDES HP sensor devices CAMS (OV16860), CAMF (IMX268), CAMI (IMX132)
+
+// Explicitly STRIPS HP CAMP GPIOs 26 (OP3 DSI_PANEL_VDDI!), 29, 21, 62
+
+// Explicitly OMITS OP3 GPIO 39 (Rear VAF0) until AUDD leftover GPIO 39 is removed
+
+// ============================================================================
+
+Scope (\_SB)
+{
+        Device (MMU1)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, One)  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                \_SB.PEP0, 
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00DA0000,         // Address Base
+                        0x0000C000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000006C,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000177,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000178,
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("c00de5a5-e6e0-4dd7-b8c3-2b71ab6fca15") /* Unknown UUID */)
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x05)
+                {
+                     0x02, 0x01, 0x04, 0x01, 0x04                     // .....
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x08         // .......
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package (0x04)
+                {
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        Zero, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        One, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x02, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x03, 
+                        Zero, 
+                        Zero
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x00                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU1.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU1.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU1.CLCK.BUFF */
+            }
+        }
+
+        Device (MMU2)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, 0x02)  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                \_SB.PEP0, 
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00D80000,         // Address Base
+                        0x0000C000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000063,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000065,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000066,
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("84a989bd-145d-4985-83bd-1a80829b5030") /* Unknown UUID */)
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x05)
+                {
+                     0x02, 0x02, 0x04, 0x02, 0x04                     // .....
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x08         // .......
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package (0x03)
+                {
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        Zero, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        One, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x02, 
+                        Zero, 
+                        Zero
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x00                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU2.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU2.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU2.CLCK.BUFF */
+            }
+        }
+
+        Device (CAMP)
+        {
+            Name (_DEP, Package (0x02)  // _DEP: Dependencies
+            {
+                \_SB.PEP0, , 
+                \_SB.PMIC, 
+            })
+            Name (_HID, "QCOM245E")  // _HID: Hardware ID
+            Name (_UID, 0x1B)  // _UID: Unique ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00A0C000,         // Address Base
+                        0x00003FFF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A00000,         // Address Base
+                        0x00000047,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000147,
+                    }
+                    GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
+                        "\\_SB.GIO0", 0x00, ResourceConsumer, ,
+                        )
+                        {   // Pin list
+                            0x001E
+                        }
+                    GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
+                        "\\_SB.GIO0", 0x00, ResourceConsumer, ,
+                        )
+                        {   // Pin list
+                            0x0017
+                        }
+                })
+                Return (RBUF) /* \_SB_.CAMP._CRS.RBUF */
+            }
+
+            Method (INFO, 0, NotSerialized)
+            {
+                Return (0x02010300)
+            }
+
+            Method (PERF, 0, NotSerialized)
+            {
+                Name (EBUF, Package (0x01)
+                {
+                    Package (0x03)
+                    {
+                        "COMPONENT", 
+                        Zero, 
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            Zero, 
+                            "CAMP_CLK", 
+                            Package (0x04)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0x0124F800, 
+                                0x0237A080
+                            }
+                        }
+                    }
+                })
+                Return (EBUF) /* \_SB_.CAMP.PERF.EBUF */
+            }
+        }
+
+        Device (FLSH)
+        {
+            Name (_DEP, Package (0x03)  // _DEP: Dependencies
+            {
+                \_SB.PEP0,
+                \_SB.PMIC,
+                \_SB.CAMP
+            })
+            Name (_HID, "QCOM244B")  // _HID: Hardware ID
+            Name (_UID, 0x19)  // _UID: Unique ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, Buffer (0x02)
+                {
+                     0x79, 0x00                                       // EndTag
+                })
+                Return (RBUF) /* \_SB_.FLSH._CRS.RBUF */
+            }
+        }
+
+        Device (JPGE)
+        {
+            Name (_DEP, Package (0x03)  // _DEP: Dependencies
+            {
+                \_SB.CAMP, , 
+                \_SB.MMU2, , 
+                \_SB.PEP0, 
+            })
+            Name (_HID, "QCOM2467")  // _HID: Hardware ID
+            Name (_UID, 0x17)  // _UID: Unique ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00A1C000,         // Address Base
+                        0x00003FFF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A60000,         // Address Base
+                        0x00002FFF,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000015C,
+                    }
+                    Memory32Fixed (ReadWrite,
+                        0x00A20000,         // Address Base
+                        0x00000320,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000005C,
+                    }
+                    Memory32Fixed (ReadWrite,
+                        0x00AA0000,         // Address Base
+                        0x00003FFF,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000150,
+                    }
+                })
+                Return (RBUF) /* \_SB_.JPGE._CRS.RBUF */
+            }
+
+            Method (PERF, 0, NotSerialized)
+            {
+                Name (EBUF, Package (0x03)
+                {
+                    Package (0x04)
+                    {
+                        "COMPONENT", 
+                        Zero, 
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            Zero, 
+                            "JPEG0_CLK", 
+                            Package (0x05)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0x1C9C3800, 
+                                0x1312D000, 
+                                0x047868C0
+                            }
+                        }, 
+
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            One, 
+                            "JPEG0_BW", 
+                            Package (0x06)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0x55D4A800, 
+                                0x39387000, 
+                                0x07A12000, 
+                                Zero
+                            }
+                        }
+                    }, 
+
+                    Package (0x04)
+                    {
+                        "COMPONENT", 
+                        One, 
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            Zero, 
+                            "JPEG1_CLK", 
+                            Package (0x05)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0x1C9C3800, 
+                                0x1312D000, 
+                                0x047868C0
+                            }
+                        }, 
+
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            One, 
+                            "JPEG1_BW", 
+                            Package (0x06)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0x55D4A800, 
+                                0x39387000, 
+                                0x07A12000, 
+                                Zero
+                            }
+                        }
+                    }, 
+
+                    Package (0x04)
+                    {
+                        "COMPONENT", 
+                        0x02, 
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            Zero, 
+                            "DMA_CLK", 
+                            Package (0x05)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0x1C9C3800, 
+                                0x1312D000, 
+                                0x047868C0
+                            }
+                        }, 
+
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            One, 
+                            "DMA_BW", 
+                            Package (0x06)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0x376EAC80, 
+                                0x2625A000, 
+                                0x07A12000, 
+                                Zero
+                            }
+                        }
+                    }
+                })
+                Return (EBUF) /* \_SB_.JPGE.PERF.EBUF */
+            }
+        }
+
+        Device (VFE0)
+        {
+            Name (_DEP, Package (0x03)  // _DEP: Dependencies
+            {
+                \_SB.MMU1, , 
+                \_SB.PEP0, , 
+                \_SB.CAMP, 
+            })
+            Name (_HID, "QCOM2432")  // _HID: Hardware ID
+            Name (_UID, 0x16)  // _UID: Unique ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00A31000,         // Address Base
+                        0x00000BFF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A40000,         // Address Base
+                        0x00001FFF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A18000,         // Address Base
+                        0x00003FFF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A04000,         // Address Base
+                        0x00003FFF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A10000,         // Address Base
+                        0x00003FFF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x090F7000,         // Address Base
+                        0x00000090,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00A14000,         // Address Base
+                        0x00003FFF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00AA4000,         // Address Base
+                        0x000007FF,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00AA5000,         // Address Base
+                        0x000003FF,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000015A,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000155,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000146,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000015B,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000145,
+                    }
+                })
+                Return (RBUF) /* \_SB_.VFE0._CRS.RBUF */
+            }
+
+            Method (PERF, 0, NotSerialized)
+            {
+                Name (EBUF, Package (0x03)
+                {
+                    Package (0x04)
+                    {
+                        "COMPONENT", 
+                        Zero, 
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            Zero, 
+                            "VFE0_CLK", 
+                            Package (0x0C)
+                            {
+                                "PSTATE", 
+                                One, 
+                                0x23C34600, 
+                                0x02, 
+                                0x1C9C3800, 
+                                0x02, 
+                                0x1312D000, 
+                                0x02, 
+                                0x11E1A300, 
+                                0x03, 
+                                0x05F5E100, 
+                                0x02
+                            }
+                        }, 
+
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            One, 
+                            "VFE0_BW", 
+                            Package (0x10)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0xEE6B2800, 
+                                0xD693A400, 
+                                0xC4B20100, 
+                                0xB2D05E00, 
+                                0xA0EEBB00, 
+                                0x8F0D1800, 
+                                0x7D2B7500, 
+                                0x6B49D200, 
+                                0x59682F00, 
+                                0x47868C00, 
+                                0x35A4E900, 
+                                0x23C34600, 
+                                0x11E1A300, 
+                                Zero
+                            }
+                        }
+                    }, 
+
+                    Package (0x04)
+                    {
+                        "COMPONENT", 
+                        One, 
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            Zero, 
+                            "VFE1_CLK", 
+                            Package (0x0C)
+                            {
+                                "PSTATE", 
+                                One, 
+                                0x23C34600, 
+                                0x02, 
+                                0x1C9C3800, 
+                                0x02, 
+                                0x1312D000, 
+                                0x02, 
+                                0x11E1A300, 
+                                0x03, 
+                                0x05F5E100, 
+                                0x02
+                            }
+                        }, 
+
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            One, 
+                            "VFE1_BW", 
+                            Package (0x10)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0xEE6B2800, 
+                                0xD693A400, 
+                                0xC4B20100, 
+                                0xB2D05E00, 
+                                0xA0EEBB00, 
+                                0x8F0D1800, 
+                                0x7D2B7500, 
+                                0x6B49D200, 
+                                0x59682F00, 
+                                0x47868C00, 
+                                0x35A4E900, 
+                                0x23C34600, 
+                                0x11E1A300, 
+                                Zero
+                            }
+                        }
+                    }, 
+
+                    Package (0x05)
+                    {
+                        "COMPONENT", 
+                        0x02, 
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            Zero, 
+                            "CPP_CLK", 
+                            Package (0x08)
+                            {
+                                "PSTATE", 
+                                One, 
+                                0x2625A000, 
+                                0x02, 
+                                0x1C9C3800, 
+                                0x02, 
+                                0x0BEBC200, 
+                                0x02
+                            }
+                        }, 
+
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            Zero, 
+                            One, 
+                            "CPP_BW", 
+                            Package (0x0B)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0xCAA7E200, 
+                                0x8F0D1800, 
+                                0x47868C00, 
+                                0x2FAF0800, 
+                                0x0BEBC200, 
+                                0x07270E00, 
+                                0x03938700, 
+                                0x01C9C380, 
+                                Zero
+                            }
+                        }, 
+
+                        Package (0x05)
+                        {
+                            "PSTATE_SET", 
+                            One, 
+                            Zero, 
+                            "AHB_CLK", 
+                            Package (0x04)
+                            {
+                                "PSTATE", 
+                                Zero, 
+                                0x04C4B400, 
+                                0x02625A00
+                            }
+                        }
+                    }
+                })
+                Return (EBUF) /* \_SB_.VFE0.PERF.EBUF */
+            }
+        }
+}

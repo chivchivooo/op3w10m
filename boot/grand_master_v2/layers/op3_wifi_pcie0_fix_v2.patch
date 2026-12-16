@@ -1,0 +1,103 @@
+--- a/native/bootshim32/op3_wifi.asli
++++ b/native/bootshim32/op3_wifi.asli
+@@ -218,6 +218,9 @@
+ 
+         Method (CPPU, 0, NotSerialized)
+         {
++            PPSR = One
++            PPDC = Zero
++            Stall (0x0A)
+             PPDC = One
+             QCBE = 0x1C
+             QCE1 = 0x10
+@@ -289,6 +292,10 @@
+ 
+         Method (P0UP, 0, NotSerialized)
+         {
++            PASR = One
++            PAC1 = Zero
++            PASC = Zero
++            Stall (0x0A)
+             PDT0 = 0x04
+             QADE = 0x45
+             QALM = 0x06
+@@ -394,11 +401,7 @@
+             PPDC = Zero
+         }
+ 
+-#ifdef OP3_WIFI_COLD
+-        Name (G0D3, One)
+-#else
+         Name (G0D3, Zero)
+-#endif
+         PowerResource (P0ON, 0x05, 0x0001)
+         {
+             Name (_DEP, Package ()  // _DEP: Dependencies
+@@ -418,6 +421,9 @@
+                     If (CMD3) { Return () } // Common PHY must be ready first
+                     If (((PMXV & 0x0100) == 0x0100))
+                     {
++                        GPB0 = One
++                        Sleep (0x02)
++                        GPB0 = Zero
+                         If ((\_SB.PM01.AVBL == One))
+                         {
+                             \_SB.PM01.MOD1 = One
+@@ -450,27 +456,7 @@
+                 {
+                     If (((PMXV & 0x0100) == 0x0100))
+                     {
+-                        Name (PTO0, Zero)
+                         G0D3 = One
+-                        Local0 = PSC0 /* \_SB_.PSC0 */
+-                        Local0 |= 0x10
+-                        PSC0 = Local0
+-                        Local0 = ESC0 /* \_SB_.ESC0 */
+-                        Local0 |= 0x10
+-                        ESC0 = Local0
+-                        Local0 = PPM0 /* \_SB_.PPM0 */
+-                        While (((Local0 & 0x20) != 0x20))
+-                        {
+-                            Sleep (0x0A)
+-                            PTO0 += One
+-                            If ((PTO0 == 0x0A))
+-                            {
+-                                Break
+-                            }
+-
+-                            Local0 = PPM0 /* \_SB_.PPM0 */
+-                        }
+-
+                         If ((\_SB.GIO0.GABL == One))
+                         {
+                             \_SB.GIO0.MOD2 = Zero
+@@ -537,11 +523,7 @@
+             }
+         }
+ 
+-#ifdef OP3_WIFI_COLD
+-        Name (CMD3, One)
+-#else
+         Name (CMD3, Zero)
+-#endif
+         PowerResource (PCOM, 0x05, 0x0000)
+         {
+             Name (_DEP, Package ()  // _DEP: Dependencies
+@@ -836,7 +818,7 @@
+                 Return (Buffer (One) { Zero })
+             }
+ 
+-            Name (_S0W, 0x04)  // _S0W: S0 Device Wake State
++            Name (_S0W, Zero)  // _S0W: Stay in D0 during S0 (prevents PoFx D0->D3cold race)
+             Name (_PR0, Package ()  // _PR0: Power Resources for D0
+             {
+                 \_SB.P0ON,
+@@ -862,7 +844,7 @@
+                 {
+                     \_SB.P0OF
+                 })
+-                Name (_S0W, 0x04)  // _S0W: S0 Device Wake State
++                Name (_S0W, Zero)  // _S0W: Stay in D0 during S0 (matches PCI0)
+                 Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+                 {
+                     Name (RBUF, ResourceTemplate ()

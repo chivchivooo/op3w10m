@@ -1,0 +1,48 @@
+--- a/native/bootshim32/op3_touch_device.asli
++++ b/native/bootshim32/op3_touch_device.asli
+@@ -3,13 +3,30 @@
+     Name (_HID, "OP3T0001")
+     Name (_UID, Zero)
+     Method (_STA, 0, NotSerialized) { Return (0x0F) }
++#ifdef OP3_NFC_ENABLE
++#ifdef OP3_TOUCHKEY_ENABLE
++#ifdef OP3_TOUCHKEY_SPB
++    // Stage-2 coexistence: ensure \_SB.I2C8 (qci2c8996 + SpbCx) starts before OP3T0001
++    Name (_DEP, Package () { \_SB.I2C8 })
++#endif
++#endif
++#endif
+     Name (_CRS, ResourceTemplate ()
+     {
+-        // BLSP2 QUP6 I2C controller (Synaptics S3718AR @ 0x20)
++        // BLSP2 QUP6 I2C controller (Synaptics S3718AR @ 0x20) — unchanged
+         Memory32Fixed (ReadWrite, 0x075BA000, 0x00001000)
+ #ifdef OP3_TOUCHKEY_ENABLE
+-        // Separate I2C bus for the S1302 below the display.
++#ifdef OP3_TOUCHKEY_SPB
++        // Stage-2 coexistence: S1302 capacitive nav keys @ 0x20 share \_SB.I2C8 (BLSP2 QUP2,
++        // 400 kHz) with NFCD (NXP PN548/NQ220 @ 0x28) via SpbCx + qci2c8996 (zero QUP2 MMIO race).
++        I2cSerialBusV2 (0x0020, ControllerInitiated, 0x00061A80,
++            AddressingMode7Bit, "\\_SB.I2C8",
++            0x00, ResourceConsumer, , Exclusive,
++            )
++#else
++        // Legacy non-NFC raw MMIO path: separate I2C bus for the S1302 below the display.
+         Memory32Fixed (ReadWrite, 0x075B6000, 0x00001000)
++#endif
+ #endif
+         // TLMM GPIO125 (0x0108D000) is owned by GIO0; op3touch maps it directly (read-only use)
+     })
+--- a/native/bootshim32/op3_nfc.asli
++++ b/native/bootshim32/op3_nfc.asli
+@@ -6,7 +6,9 @@
+         //     - NXP NQ220 / PN548 NFC controller   @ 0x28 (owned via SpbCx \_SB.I2C8 -> qci2c8996.sys)
+         //   Never assign 0x075B6000 to BOTH OP3T0001 and I2C8 simultaneously (causes PnP Code 12 + QUP2 MMIO race).
+ #ifdef OP3_TOUCHKEY_ENABLE
+-#error "OP3_NFC_ENABLE conflicts with OP3_TOUCHKEY_ENABLE on BLSP2 QUP2 (0x075B6000). Set OP3_TOUCHKEY_ENABLE=0 for isolated NFC testing, or migrate op3touch S1302 @ 0x20 to SPB \_SB.I2C8 first."
++#ifndef OP3_TOUCHKEY_SPB
++#error "OP3_NFC_ENABLE conflicts with raw-MMIO OP3_TOUCHKEY_ENABLE on BLSP2 QUP2 (0x075B6000). Define OP3_TOUCHKEY_SPB=1 (using op3_touch_spb_i2c8.asli + op3touch_spb_slider.sys) for Stage-2 coexistence, or set OP3_TOUCHKEY_ENABLE=0 for isolated Stage-1 NFC."
++#endif
+ #endif
+ 
+         // BLSP2 QUP2 I2C controller (0x075B6000, GSIV 0x86 = SPI 0x66 + 32, TLMM GPIO 6/7).

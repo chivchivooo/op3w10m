@@ -1,0 +1,201 @@
+// ============================================================================
+// OnePlus 3 (MSM8996) Qualcomm Camera AVStream Mini-Driver + CPP SMMU (v2)
+// Scope: Top-level DSDT (include after op3_gpu0.asli and op3_cam_stage1.asli)
+//
+// FIXES RUN 134 (#179) QCCamAvs 0xC0000005 + ID=831 PnP Remove Hang:
+//   Root cause proven by ARM32 disassembly + Unicorn emulation of retail
+//   `qccamavs8996.sys`:
+//     1. `CaptureDevice::Initialize` (0x4756ca) -> `CreateVcm` (0x47889c)
+//        acquires global mutex `g_VcmMutex` (0x44e2d8) on PnP TID 0xAC and
+//        calls `VcmManager::Initialize` (0x478e74).
+//     2. `VcmManager::Initialize` acquires TWO SMMU interfaces:
+//          - #1 `{c00de5a5-e6e0-4dd7-b8c3-2b71ab6fca15}` -> `\_SB.MMU1` (CB 1,
+//            0x00DA0000 VFE_SMMU — PRESENT & PASSED in Run 134).
+//          - #2 `{bf8f998b-7dd4-4d92-b3af-33f1f8ed3ef1}` -> `\_SB.MMU5` (CB 5,
+//            0x00D60000 CPP_SMMU — WAS MISSING FROM OP3 DSDT!).
+//     3. Because MMU1 succeeded and MMU5 was absent, `CreateVcm` called
+//        `~VcmManager` -> `VcmManager::ReleaseInterfaces` (0x4790ac), where
+//        Qualcomm's retail cleanup zeroes `[r4+0x170..0x224]` and then calls
+//        `0x4790ea: ldr r3, [r4, #0x17c]; 0x4790ee: blx r3` -> `blx 0` ->
+//        `STATUS_ACCESS_VIOLATION (0xC0000005)`.
+//     4. `CaptureDevice::DispatchStart`'s `__except` (0x4753e4) caught
+//        `0xC0000005` and returned it to PnP (`ID=218 0xC0000005` at
+//        t=11.1307s) WITHOUT releasing `g_VcmMutex`. 1.1 ms later, PnP
+//        dispatched `ID=831` (`IRP_MN_REMOVE_DEVICE`) on a DIFFERENT worker
+//        thread (TID 0xEC), which called `DestroyVcm` (0x478964) ->
+//        `KeWaitForSingleObject(&g_VcmMutex)` -> permanent deadlock!
+//
+// HARDWARE VERIFICATION OF \_SB.MMU5 (1:1 OP3 DTB + HP Elite x3 DSDT):
+//   - OP3 Linux DTB (`arm,smmu-cpp_fd@d60000`, L11427..11443):
+//       reg = <0xd60000 0x10000> (HP `_CRS` 0x00D60000 / 0x0000C000)
+//       SPI 0x108 + 32 = GIC 0x128 (296)
+//       SPI 0x107 + 32 = GIC 0x127 (295)
+//       SPI 0x10a + 32 = GIC 0x12A (298)
+//   - HP Elite x3 MSM8996 DSDT (`Device (MMU5)`, L49015..49115):
+//       `_HID="QCOM2400"`, `_UID=0x05`, `GUID=bf8f998b-7dd4-4d92-b3af-33f1f8ed3ef1`,
+//       `CTXI={0x02,0x05,0x04,0x05,0x04}` (matches `SmmuGetContextBankConfig(5)`
+//       at `qccamavs8996.sys!0x478ef8` and `RegisterFaultCallback(5)` at `0x47964a`).
+//   - OP3 `\_SB.PEP0.SMMC` (`op3_qc_pep_scopes.asli` L10853..10930) ALREADY
+//     defines `"\\_SB.MMU5"` (`VDD_MMAGIC_CAMSS`, `smmu_cpp_axi_clk`,
+//     `smmu_cpp_ahb_clk`) ungated — zero PEP edits required!
+//   - `AVS0._DEP` explicitly lists `\_SB.MMU1`, `\_SB.MMU5`, and `\_SB.VFE0`
+//     so `MMU5` is guaranteed `ID=218 0x0` before `QCCamAvs` starts!
+//   - Retail `qccamavs8996.sys` remains 100% unmodified & signed.
+//   - Zero impact on `GPU0.MON0` (`DISPLAY\LGS01C2`) or `GPIO 26`.
+// ============================================================================
+Scope (\_SB)
+{
+        Device (MMU5)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, 0x05)  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                \_SB.PEP0
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00D60000,         // Address Base (OP3 arm,smmu-cpp_fd@d60000)
+                        0x0000C000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000128,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000127,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000012A,
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("bf8f998b-7dd4-4d92-b3af-33f1f8ed3ef1"))
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x05)
+                {
+                    0x02, 0x05, 0x04, 0x05, 0x04
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                    0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x08
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package (0x02)
+                {
+                    Package (0x04)
+                    {
+                        0xFF,
+                        Zero,
+                        Zero,
+                        Zero
+                    },
+
+                    Package (0x04)
+                    {
+                        0xFF,
+                        One,
+                        Zero,
+                        One
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                    0x00
+                })
+                Return (BUFF) /* \_SB_.MMU5.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                    0x01
+                })
+                Return (BUFF) /* \_SB_.MMU5.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                    0x01
+                })
+                Return (BUFF) /* \_SB_.MMU5.CLCK.BUFF */
+            }
+        }
+}
+
+Scope (\_SB.GPU0)
+{
+            Name (_DOD, Package (0x01)  // _DOD: Display Output Devices
+            {
+                0x00024321
+            })
+            Device (AVS0)
+            {
+                Name (_ADR, 0x00024321)  // _ADR: Address
+                Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+                {
+                    Name (RBUF, Buffer (0x02)
+                    {
+                        0x79, 0x00
+                    })
+                    Return (RBUF) /* \_SB_.GPU0.AVS0._CRS.RBUF */
+                }
+
+                Name (_DEP, Package (0x03)  // _DEP: Dependencies
+                {
+                    \_SB.MMU1,
+                    \_SB.MMU5,
+                    \_SB.VFE0
+                })
+            }
+
+            Method (CHDV, 0, NotSerialized)
+            {
+                Name (CHIF, Package (0x02)
+                {
+                    One,
+                    Package (0x07)
+                    {
+                        "CHILDDEV",
+                        Zero,
+                        0x00024321,
+                        "QCOM_AVStream_8996",
+                        Zero,
+                        "Qualcomm Camera AVStream Mini Driver",
+                        Package (0x04)
+                        {
+                            "COMPATIBLEIDS",
+                            0x02,
+                            "VEN_QCOM&DEV__AVSTREAM",
+                            "QCOM_AVSTREAM"
+                        }
+                    }
+                })
+                Return (CHIF) /* \_SB_.GPU0.CHDV.CHIF */
+            }
+}

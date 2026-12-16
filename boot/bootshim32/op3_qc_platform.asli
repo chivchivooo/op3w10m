@@ -1,0 +1,2128 @@
+#ifdef OP3_PEP_SMPS_RPM_ONLY
+#define OP3_SMPS_IF2 "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM"
+#define OP3_SMPS_IF3 "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM"
+#else
+#define OP3_SMPS_IF2 "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF"
+#define OP3_SMPS_IF3 "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+#endif
+        // MSM8996 v3 (OnePlus 3) ChipInfo & PIL globals
+        Name (SOID, 0x000000F6)
+        Name (SIDS, "MSM8996")
+        Name (SIDV, 0x00030000)
+        Name (SVMJ, 0x0003)
+        Name (SVMI, 0x0000)
+        Name (SDFE, 0x003B)
+        Name (SFES, "MSM8996")
+        Name (SIDM, 0x0000000000000000)
+        Name (SOSN, 0x0000000000000000)
+#ifdef OP3_DECLARE_BOOT_CPU_ONLY
+        Name (NCPU, "1")
+#else
+#ifdef OP3_PEP_3CPU
+        Name (NCPU, "3")             // CPU3 (MPIDR 0x101) runs the shim's reset/panel guard
+#else
+        Name (NCPU, "4")
+#endif
+#endif
+        Name (PSCI, "000")
+        Name (RMTB, 0x00000000)
+        Name (RMTX, 0x00000000)
+#ifdef OP3_WIFI_ENABLE
+        Name (PMXV, 0x00000100)
+#else
+        Name (PMXV, 0x00000000)
+#endif
+
+
+        Device (ABD)
+        {
+            Name (_HID, "QCOM2431")  // _HID: Hardware ID
+            Name (_UID, Zero)  // _UID: Unique ID
+            OperationRegion (ROP1, GenericSerialBus, Zero, 0x0100)
+            Name (AVBL, Zero)
+            Method (_REG, 2, NotSerialized)  // _REG: Region Availability
+            {
+                If ((Arg0 == 0x09))
+                {
+                    AVBL = Arg1
+                }
+            }
+        }
+
+
+        Device (SCM0)
+        {
+            Name (_HID, "QCOM2402")  // _HID: Hardware ID
+            Name (_UID, Zero)  // _UID: Unique ID
+        }
+
+#ifdef OP3_GPU_TREE
+        // QcTree publishes the interface SCM uses before exposing its GPU interface.
+        Device (TREE)
+        {
+            Name (_HID, "QCOM24BA")
+            Name (_UID, Zero)
+        }
+#endif
+
+        Device (PILC)
+        {
+            Name (_HID, "QCOM2429")  // _HID: Hardware ID
+            Method (PILX, 0, NotSerialized)
+            {
+                Return (PILP) /* \_SB_.PILC.PILP */
+            }
+
+            Name (PILP, Package (0x06)
+            {
+                "OPCA", 
+                "POPD", 
+                "MEMI", 
+                "LASM", 
+                "MCGP", 
+                "CLIP"
+            })
+            Method (ACPO, 0, NotSerialized)
+            {
+                Name (PKGG, Package (0x01)
+                {
+                    Package (0x03)
+                    {
+                        Zero, 
+                        Zero, 
+                        ToUUID ("ba58766d-abf2-4402-88d7-90ab243f6c77") /* Unknown UUID */
+                    }
+                })
+                DerefOf (PKGG [Zero]) [Zero] = RMTB /* \_SB_.RMTB */
+                DerefOf (PKGG [Zero]) [One] = RMTX /* \_SB_.RMTX */
+                Return (PKGG) /* \_SB_.PILC.ACPO.PKGG */
+            }
+
+            Method (DPOP, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    ToUUID ("ed9e8101-05fa-46b7-82aa-8d58770d200b") /* Unknown UUID */
+                })
+            }
+
+            Method (IMEM, 0, NotSerialized)
+            {
+                Return (Package (0x02)
+                {
+                    0x066BF000, 
+                    0x094C
+                })
+            }
+
+            Method (MSAL, 0, NotSerialized)
+            {
+                Return (Package (0x01)
+                {
+                    One
+                })
+            }
+
+            Name (PGCM, Package (0x01)
+            {
+                Package (0x02)
+                {
+                    0x88800000, 
+                    0x08D00000
+                }
+            })
+            Method (PILC, 0, NotSerialized)
+            {
+                Return (Package (0x04)
+                {
+                    Zero, 
+                    Zero, 
+                    One, 
+                    ToUUID ("ba58766d-abf2-4402-88d7-90ab243f6c77") /* Unknown UUID */
+                })
+            }
+        }
+
+        Device (SMD0)
+        {
+            Name (_HID, "QCOM2407")  // _HID: Hardware ID
+            Name (_UID, Zero)  // _UID: Unique ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x86000000,         // Address Base
+                        0x00200000,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00740000,         // Address Base
+                        0x00020000,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x007B4000,         // Address Base
+                        0x00000008,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x00068000,         // Address Base
+                        0x00006000,         // Address Length
+                        )
+                    Memory32Fixed (ReadWrite,
+                        0x09820010,         // Address Base
+                        0x00000004,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000001E1,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000000BC,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000000D0,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000001E3,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000000BE,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000000D2,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000001E2,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000000D1,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000001E4,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000000BD,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x000000D3,
+                    }
+                })
+                Return (RBUF) /* \_SB_.SMD0._CRS.RBUF */
+            }
+
+            Method (INTR, 0, NotSerialized)
+            {
+                Name (RBUF, Package (0x24)
+                {
+                    0x03, 
+                    0x03, 
+                    0x03, 
+                    0x02, 
+                    One, 
+                    0x09820010, 
+                    0x1000, 
+                    Zero, 
+                    0x02, 
+                    0x09820010, 
+                    0x0100, 
+                    Zero, 
+                    0x03, 
+                    0x09820010, 
+                    0x02000000, 
+                    Zero, 
+                    One, 
+                    0x09820010, 
+                    0x4000, 
+                    Zero, 
+                    0x02, 
+                    0x09820010, 
+                    0x0400, 
+                    Zero, 
+                    0x03, 
+                    0x09820010, 
+                    0x04000000, 
+                    Zero, 
+                    One, 
+                    0x09820010, 
+                    0x2000, 
+                    Zero, 
+                    0x04, 
+                    0x09820010, 
+                    0x01000000, 
+                    Zero
+                })
+                Return (RBUF) /* \_SB_.SMD0.INTR.RBUF */
+            }
+        }
+
+        Device (GIO0)
+        {
+            Name (_HID, "QCOM2405")  // _HID: Hardware ID
+            Name (_UID, Zero)  // _UID: Unique ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x01010000,         // Address Base
+                        0x000A0000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
+                    {
+                        0x000000F0,
+                    }
+                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
+                    {
+                        0x000000F0,
+                    }
+                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
+                    {
+                        0x000000F0,
+                    }
+                })
+                Return (RBUF) /* \_SB_.GIO0._CRS.RBUF */
+            }
+
+            Method (OFNI, 0, NotSerialized)
+            {
+                Name (RBUF, Buffer (0x02)
+                {
+                     0x96, 0x00                                       // ..
+                })
+                Return (RBUF) /* \_SB_.GIO0.OFNI.RBUF */
+            }
+
+            Name (GABL, Zero)
+            Method (_REG, 2, NotSerialized)  // _REG: Region Availability
+            {
+                If ((Arg0 == 0x08))
+                {
+                    GABL = Arg1
+                }
+            }
+        }
+
+#ifndef OP3_QC_STAGE1A
+
+        Device (SPMI)
+        {
+            Name (_HID, "QCOM2404")  // _HID: Hardware ID
+            Name (_UID, One)  // _UID: Unique ID
+            Name (_CCA, Zero)  // _CCA: Cache Coherency Attribute
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Name (RBUF, ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x04000000,         // Address Base
+                        0x01C00000,         // Address Length
+                        )
+                })
+                Return (RBUF) /* \_SB_.SPMI._CRS.RBUF */
+            }
+
+            Method (CONF, 0, NotSerialized)
+            {
+                Name (XBUF, Buffer (0x03)
+                {
+                     0x00, 0x01, 0x01                                 // ...
+                })
+                Return (XBUF) /* \_SB_.SPMI.CONF.XBUF */
+            }
+        }
+
+        Device (PMIC)
+        {
+            Name (_DEP, Package (One)  // _DEP: Dependencies
+            {
+                \_SB.SPMI, 
+            })
+            Name (_HID, "QCOM2455")  // _HID: Hardware ID
+            Method (PMCF, 0, NotSerialized)
+            {
+                Name (CFG0, Package (0x04)
+                {
+                    0x02, 
+                    0x03, 
+                    Package (0x02)
+                    {
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x02)
+                    {
+                        0x02, 
+                        0x03
+                    }
+                })
+                Return (CFG0) /* \_SB_.PMIC.PMCF.CFG0 */
+            }
+        }
+
+#ifndef OP3_QC_STAGE1B
+        Device (AGR0)
+        {
+            Name (_HID, "ACPI000C" /* Processor Aggregator Device */)  // _HID: Hardware ID
+            Name (_PUR, Package (0x02)  // _PUR: Processor Utilization Request
+            {
+                One, 
+                Zero
+            })
+            Method (_OST, 3, NotSerialized)  // _OST: OSPM Status Indication
+            {
+                \_SB.PEP0.ROST = Arg2
+            }
+        }
+
+        Device (PEP0)
+        {
+            Name (_HID, "QCOM2425")  // _HID: Hardware ID
+            Name (_CID, "PNP0D80" /* Windows-compatible System Power Management Controller */)  // _CID: Compatible ID
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                If ((\_SB.SIDV >= 0x00020000))
+                {
+                    Return (ResourceTemplate ()
+                    {
+                        Interrupt (ResourceConsumer, Level, ActiveHigh, ExclusiveAndWake, ,, )
+                        {
+                            0x000001EA,
+                        }
+                        Interrupt (ResourceConsumer, Level, ActiveHigh, ExclusiveAndWake, ,, )
+                        {
+                            0x000001DD,
+                        }
+                        Interrupt (ResourceConsumer, Level, ActiveHigh, ExclusiveAndWake, ,, )
+                        {
+                            0x000000D8,
+                        }
+                        Interrupt (ResourceConsumer, Level, ActiveHigh, ExclusiveAndWake, ,, )
+                        {
+                            0x000001CE,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000C8,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000C9,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000CB,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x00000037,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x00000050,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000C6,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x0000004F,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000D7,
+                        }
+                    })
+                }
+                Else
+                {
+                    Return (ResourceTemplate ()
+                    {
+                        Interrupt (ResourceConsumer, Level, ActiveHigh, ExclusiveAndWake, ,, )
+                        {
+                            0x000000D8,
+                        }
+                        Interrupt (ResourceConsumer, Level, ActiveHigh, ExclusiveAndWake, ,, )
+                        {
+                            0x000001CE,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000C8,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000C9,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000CB,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x00000050,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x000000C6,
+                        }
+                        Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                        {
+                            0x0000004F,
+                        }
+                    })
+                }
+            }
+
+            Field (\_SB.ABD.ROP1, BufferAcc, NoLock, Preserve)
+            {
+                Connection (
+                    I2cSerialBusV2 (0x0001, ControllerInitiated, 0x00000000,
+                        AddressingMode7Bit, "\\_SB.ABD",
+                        0x00, ResourceConsumer, , Exclusive,
+                        )
+                ), 
+                AccessAs (BufferAcc, AttribRawBytes (0x15)), 
+                FLD0,   168
+            }
+
+            Method (GEPT, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (0x04){})
+                CreateByteField (BUFF, Zero, STAT)
+                CreateWordField (BUFF, 0x02, DATA)
+                DATA = One
+                Return (DATA) /* \_SB_.PEP0.GEPT.DATA */
+            }
+
+            Name (ROST, Zero)
+            Method (NPUR, 1, NotSerialized)
+            {
+                \_SB.AGR0._PUR [One] = Arg0
+                Notify (\_SB.AGR0, 0x80) // Status Change
+            }
+
+            Method (INTR, 0, NotSerialized)
+            {
+                Name (RBUF, Package (0x18)
+                {
+                    0x02, 
+                    One, 
+                    0x03, 
+                    One, 
+                    0x06, 
+                    0x09820010, 
+                    One, 
+                    Zero, 
+                    0x86000000, 
+                    0x00200000, 
+                    Zero, 
+                    Zero, 
+                    0x00068000, 
+                    0x6000, 
+                    Zero, 
+                    Zero, 
+                    0x007B4000, 
+                    0x08, 
+                    Zero, 
+                    Zero, 
+                    0x09820010, 
+                    Zero, 
+                    Zero, 
+                    Zero
+                })
+                Return (RBUF) /* \_SB_.PEP0.INTR.RBUF */
+            }
+
+            Method (CRTC, 0, NotSerialized)
+            {
+                Return (CTRX) /* \_SB_.PEP0.CTRX */
+            }
+
+            Name (CTRX, Package (0x09)
+            {
+                "MMVD", 
+                "DSGP", 
+                "NCDA", 
+                "CCGP", 
+                "MTPS", 
+                "CPGP", 
+                "DMPP", 
+                "GBDL", 
+                "SRDL"
+            })
+            Method (STND, 0, NotSerialized)
+            {
+                Return (STNX) /* \_SB_.PEP0.STNX */
+            }
+
+#ifdef OP3_GPU_ENABLE
+#ifdef OP3_AUDIO_ENABLE
+            Name (STNX, Package ()
+            {
+                "DMMS",
+                "DMPA",
+                "DMPB",
+                "DM0G",
+                "DM1G",
+                "DM2G",
+                "DM3G",
+                "DM4G",
+                "DM5G",
+                "DM6G",
+                "DM7G",
+                "DM8G",
+                "DM9G",
+#ifndef OP3_AUDIO_NO_SPMD
+                "DMPS"
+#endif
+            })
+#else
+            Name (STNX, Package (0x0B)
+            {
+                "DMMS",
+                "DM0G",
+                "DM1G",
+                "DM2G",
+                "DM3G",
+                "DM4G",
+                "DM5G",
+                "DM6G",
+                "DM7G",
+                "DM8G",
+                "DM9G"
+            })
+#endif
+#else
+            Name (STNX, Package (0x01)
+            {
+                "DMMS"
+            })
+#endif
+            Method (ADCN, 0, NotSerialized)
+            {
+                Return (VADL) /* \_SB_.PEP0.VADL */
+            }
+
+            Name (VADL, Package (0x08)
+            {
+                "SYS_THERM1", 
+                "SYS_THERM2", 
+                "PA_THERM", 
+                "PA_THERM1", 
+                "SYS_THERM3", 
+                "PMIC_THERM", 
+                "VPH_PWR", 
+                "IRLED_THERM"
+            })
+            Method (CTPM, 0, NotSerialized)
+            {
+                Name (CTPN, Package (0x03)
+                {
+                    "CORE_TOPOLOGY", 
+                    0x02, 
+                    0x02
+                })
+                Return (CTPN) /* \_SB_.PEP0.CTPM.CTPN */
+            }
+
+#ifdef OP3_DECLARE_BOOT_CPU_ONLY
+            Name (CCFG, Package (0x01)
+            {
+                Package (0x02) { "\\_SB.CPU0", 0x10 }
+            })
+#else
+#ifdef OP3_PEP_3CPU
+            Name (CCFG, Package (0x03)
+            {
+                Package (0x02) { "\\_SB.CPU0", 0x10 },
+                Package (0x02) { "\\_SB.CPU1", 0x11 },
+                Package (0x02) { "\\_SB.CPU2", 0x12 }
+            })
+#else
+            Name (CCFG, Package (0x04)
+            {
+                Package (0x02)
+                {
+                    "\\_SB.CPU0", 
+                    0x10
+                }, 
+
+                Package (0x02)
+                {
+                    "\\_SB.CPU1", 
+                    0x11
+                }, 
+
+                Package (0x02)
+                {
+                    "\\_SB.CPU2", 
+                    0x12
+                }, 
+
+                Package (0x02)
+                {
+                    "\\_SB.CPU3", 
+                    0x13
+                }
+            })
+#endif
+#endif
+            Method (PGCC, 0, NotSerialized)
+            {
+                Return (CCFG) /* \_SB_.PEP0.CCFG */
+            }
+
+            Name (DCVS, Zero)
+            Method (PGDS, 0, NotSerialized)
+            {
+                Return (DCVS) /* \_SB_.PEP0.DCVS */
+            }
+
+            Name (PPPP, Package (0x4B)
+            {
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS2_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS3_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS4_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS5_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS6_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS7_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS8_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS9_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS10_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS11_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS12_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS1_B", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS2_B", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_SMPS3_B", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    OP3_SMPS_IF2, 
+                    OP3_SMPS_IF3
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_BOOST1_B", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_BOOST_BYPASS1_B", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO2_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO3_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO4_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO5_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO6_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO7_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO8_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO9_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO10_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO11_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO12_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO13_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO14_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO15_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO16_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO17_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO18_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO19_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO20_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO21_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO22_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO23_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO24_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO25_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO26_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO27_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO28_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO29_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO30_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO31_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO32_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LDO1_B", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LVS1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_LVS2_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_BBCLK1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_BBCLK2_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_BBCLK3_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_RFCLK1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_RFCLK2_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_RFCLK3_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_DIFFCLK1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_CLK_DIST_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_SLEEPCLK1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_DIVCLK1_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_DIVCLK2_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_BUFFERS_DIVCLK3_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_CXO_CLOCK_A", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_RPM", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_PMIC_GPIO_DV1", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_PMIC_GPIO_DV2", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_PMIC_GPIO_DV3", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_PMIC_MPP_DV1", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_PMIC_MPP_DV2", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_PMIC_MPP_DV3", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_TLMM_GPIO_DV1", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_TLMM_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_TLMM_GPIO_DV2", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_TLMM_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }, 
+
+                Package (0x04)
+                {
+                    "PPP_RESOURCE_ID_TLMM_GPIO_DV3", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_TLMM_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF", 
+                    "PM_RESOURCE_SERVICE_INTERFACE_TYPE_PMIC_KMDF_TEST"
+                }
+            })
+            Method (PPPM, 0, NotSerialized)
+            {
+                Return (PPPP) /* \_SB_.PEP0.PPPP */
+            }
+
+            Name (PRRP, Package (0x24)
+            {
+                "PPP_RESOURCE_RANGE_INFO_SMPS_A", 
+                "PPP_RESOURCE_ID_SMPS1_A", 
+                "PPP_RESOURCE_ID_SMPS12_A", 
+                "PPP_RESOURCE_RANGE_INFO_SMPS_B", 
+                "PPP_RESOURCE_ID_SMPS1_B", 
+                "PPP_RESOURCE_ID_SMPS3_B", 
+                "PPP_RESOURCE_RANGE_INFO_BOOST_B", 
+                "PPP_RESOURCE_ID_BOOST1_B", 
+                "PPP_RESOURCE_ID_BOOST1_B", 
+                "PPP_RESOURCE_RANGE_INFO_BOOST_BYPASS_B", 
+                "PPP_RESOURCE_ID_BOOST_BYPASS1_B", 
+                "PPP_RESOURCE_ID_BOOST_BYPASS1_B", 
+                "PPP_RESOURCE_RANGE_INFO_LDO_A", 
+                "PPP_RESOURCE_ID_LDO1_A", 
+                "PPP_RESOURCE_ID_LDO32_A", 
+                "PPP_RESOURCE_RANGE_INFO_LDO_B", 
+                "PPP_RESOURCE_ID_LDO1_B", 
+                "PPP_RESOURCE_ID_LDO1_B", 
+                "PPP_RESOURCE_RANGE_INFO_LVS_A", 
+                "PPP_RESOURCE_ID_LVS1_A", 
+                "PPP_RESOURCE_ID_LVS2_A", 
+                "PPP_RESOURCE_RANGE_INFO_CXO_BUFFERS_A", 
+                "PPP_RESOURCE_ID_CXO_BUFFERS_BBCLK1_A", 
+                "PPP_RESOURCE_ID_CXO_BUFFERS_DIVCLK3_A", 
+                "PPP_RESOURCE_RANGE_INFO_CXO_CLOCK_A", 
+                "PPP_RESOURCE_ID_CXO_CLOCK_A", 
+                "PPP_RESOURCE_ID_CXO_CLOCK_A", 
+                "PPP_RESOURCE_RANGE_INFO_PMIC_GPIO_DV", 
+                "PPP_RESOURCE_ID_PMIC_GPIO_DV1", 
+                "PPP_RESOURCE_ID_PMIC_GPIO_DV3", 
+                "PPP_RESOURCE_RANGE_INFO_PMIC_MPP_DV", 
+                "PPP_RESOURCE_ID_PMIC_MPP_DV1", 
+                "PPP_RESOURCE_ID_PMIC_MPP_DV3", 
+                "PPP_RESOURCE_RANGE_INFO_TLMM_GPIO_DV", 
+                "PPP_RESOURCE_ID_TLMM_GPIO_DV1", 
+                "PPP_RESOURCE_ID_TLMM_GPIO_DV3"
+            })
+            Method (PPRR, 0, NotSerialized)
+            {
+                Return (PRRP) /* \_SB_.PEP0.PRRP */
+            }
+
+#ifdef OP3_PEP_DROP_PPMD
+            Name (SDFR, Package (0x00) {})
+#endif
+            Method (PGSD, 0, NotSerialized)
+            {
+                Return (SDFR) /* \_SB_.PEP0.SDFR */
+            }
+
+            Name (FPDP, Zero)
+            Method (FPMD, 0, NotSerialized)
+            {
+                Return (FPDP) /* \_SB_.PEP0.FPDP */
+            }
+
+            Name (PPPC, Zero)
+            Method (PGPC, 0, NotSerialized)
+            {
+                Return (PPPC) /* \_SB_.PEP0.PPPC */
+            }
+
+            Method (CPUS, 0, NotSerialized)
+            {
+                Name (PKGG, Package (0x02)
+                {
+                    "000000000", 
+                    "000000000"
+                })
+                PKGG [Zero] = NCPU /* \_SB_.NCPU */
+                PKGG [One] = "1"
+                Return (PKGG) /* \_SB_.PEP0.CPUS.PKGG */
+            }
+        }
+
+#ifndef OP3_QC_NO_SMMU
+#ifndef OP3_NO_MMU0
+        Device (MMU0)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, Zero)  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                \_SB.PEP0, 
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00D00000,         // Address Base
+                        0x0000C000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000069,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000160,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000161,
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("de2eaa3d-0fa5-45e9-ac9d-a494c6c04d7c") /* Unknown UUID */)
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x05)
+                {
+                     0x02, 0x00, 0x04, 0x00, 0x10                     // .....
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x08         // .......
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package (0x02)
+                {
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        Zero, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        One, 
+                        Zero, 
+                        One
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x00                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU0.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU0.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU0.CLCK.BUFF */
+            }
+        }
+#endif
+
+#ifndef OP3_NO_MMU3
+        Device (MMU3)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, 0x03)  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                \_SB.PEP0, 
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00B40000,         // Address Base
+                        0x0000C000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000016E,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000169,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000016A,
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("9833c712-3292-4ffb-b0f4-2bd20e1f7f66") /* Unknown UUID */)
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x05)
+                {
+                     0x02, 0x03, 0x04, 0x03, 0x10                     // .....
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x08         // .......
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package (0x02)
+                {
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        Zero, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x02, 
+                        Zero, 
+                        One
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x00                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU3.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU3.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU3.CLCK.BUFF */
+            }
+        }
+#endif
+
+#ifndef OP3_NO_MMU4
+        Device (MMU4)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, 0x04)  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                \_SB.PEP0, 
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00D40000,         // Address Base
+                        0x0001B000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000013E,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000016F,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000170,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000171,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000172,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000173,
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("c461b828-b8ad-4113-939a-8934272f9102") /* Unknown UUID */)
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x0B)
+                {
+                    /* 0000 */  0x05, 0x04, 0x04, 0x04, 0x08, 0x04, 0x10, 0x04,  // ........
+                    /* 0008 */  0x10, 0x04, 0x04                                 // ...
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x10         // .......
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package (0x2A)
+                {
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        Zero, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        One, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0A, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x07, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0E, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0F, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x08, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x09, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0B, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0C, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0D, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x10, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x21, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x28, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x29, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x2B, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x2C, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x2D, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x11, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x31, 
+                        Zero, 
+                        Zero
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0102, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x010A, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x010E, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0109, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x010B, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0126, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0129, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x012B, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0100, 
+                        Zero, 
+                        One
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0104, 
+                        Zero, 
+                        0x02
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x010C, 
+                        Zero, 
+                        0x02
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0110, 
+                        Zero, 
+                        0x02
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x012C, 
+                        Zero, 
+                        0x02
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0140, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0105, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0107, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x010F, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0108, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x010D, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0125, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x0128, 
+                        Zero, 
+                        0x03
+                    }, 
+
+                    Package (0x04)
+                    {
+                        0xFF, 
+                        0x012D, 
+                        Zero, 
+                        0x03
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x00                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU4.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU4.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU4.CLCK.BUFF */
+            }
+        }
+#endif
+
+#ifndef OP3_NO_MMU6
+        Device (MMU6)
+        {
+            Name (_HID, "QCOM2400")  // _HID: Hardware ID
+            Name (_UID, 0x06)  // _UID: Unique ID
+            Name (_DEP, Package (0x01)  // _DEP: Dependencies
+            {
+                \_SB.PEP0,
+            })
+            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+            {
+                Return (ResourceTemplate ()
+                {
+                    Memory32Fixed (ReadWrite,
+                        0x00D20000,         // Address Base
+                        0x0000C000,         // Address Length
+                        )
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x00000181,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000017C,
+                    }
+                    Interrupt (ResourceConsumer, Edge, ActiveHigh, Exclusive, ,, )
+                    {
+                        0x0000017D,
+                    }
+                })
+            }
+
+            Method (GUID, 0, NotSerialized)
+            {
+                Return (ToUUID ("0cd5af90-ee71-44bc-988d-c6946a711120") /* Unknown UUID */)
+            }
+
+            Method (CTXI, 0, NotSerialized)
+            {
+                Return (Buffer (0x05)
+                {
+                     0x02, 0x06, 0x04, 0x06, 0x10                     // .....
+                })
+            }
+
+            Method (OFFI, 0, NotSerialized)
+            {
+                Return (Buffer (0x07)
+                {
+                     0x00, 0x01, 0x02, 0x03, 0x04, 0x06, 0x08         // .......
+                })
+            }
+
+            Method (S2CB, 0, NotSerialized)
+            {
+                Return (Package (0x02)
+                {
+                    Package (0x04)
+                    {
+                        0xFF,
+                        Zero,
+                        Zero,
+                        Zero
+                    },
+
+                    Package (0x04)
+                    {
+                        0xFF,
+                        One,
+                        Zero,
+                        One
+                    }
+                })
+            }
+
+            Method (HYPD, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x00                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU6.HYPD.BUFF */
+            }
+
+            Method (ARMV, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU6.ARMV.BUFF */
+            }
+
+            Method (CLCK, 0, NotSerialized)
+            {
+                Name (BUFF, Buffer (One)
+                {
+                     0x01                                             // .
+                })
+                Return (BUFF) /* \_SB_.MMU6.CLCK.BUFF */
+            }
+        }
+#endif
+
+#endif
+#endif
+#endif

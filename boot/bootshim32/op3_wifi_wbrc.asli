@@ -1,0 +1,210 @@
+                Package ()
+                {
+                    "DEVICE",
+                    "\\_SB.PCI0.RP1.ENDP.RES",
+                    Package ()
+                    {
+                        "DSTATE",
+                        Zero,
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x24,
+                                Zero,
+                                One,
+                                Zero,
+                                0x03,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x25,
+                                Zero,
+                                Zero,
+                                Zero,
+                                0x03,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_LDO30_A",
+                                One,
+                                0x001B7740,
+                                0x09C4,
+                                One,
+                                Zero,
+                                One,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DELAY",
+                            Package ()
+                            {
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DISCRETE_VREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_PMIC_GPIO_DV1",
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DELAY",
+                            Package ()
+                            {
+                                One
+                            }
+                        },
+
+#ifdef OP3_WIFI_STRAP
+                        Package () { "TLMMGPIO", Package () { 0x2E, One, Zero, One, 0x03, 0x07 } },
+                        Package () { "DELAY", Package () { 0x0A } },
+#endif
+                        Package ()
+                        {
+                            "PMICGPIO",
+                            Package ()
+                            {
+                                "IOCTL_PM_GPIO_CONFIG_DIGITAL_OUTPUT",
+                                Zero,
+                                0x07,
+                                Zero,
+                                0x02,
+                                One,
+                                0x03,
+                                0x05
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DELAY",
+                            Package ()
+                            {
+                                0x0A
+                            }
+                        }
+                    },
+
+                    Package ()
+                    {
+                        "DSTATE",
+                        0x03,
+                        Package ()
+                        {
+                            "PMICGPIO",
+                            Package ()
+                            {
+                                "IOCTL_PM_GPIO_CONFIG_DIGITAL_OUTPUT",
+                                Zero,
+                                0x07,
+                                Zero,
+                                0x02,
+                                Zero,
+                                One,
+                                0x05
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DELAY",
+                            Package ()
+                            {
+                                One
+                            }
+                        },
+
+#ifdef OP3_WIFI_STRAP
+                        Package () { "TLMMGPIO", Package () { 0x2E, One, Zero, Zero, One, Zero } },
+#endif
+                        Package ()
+                        {
+                            "DISCRETE_VREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_PMIC_GPIO_DV1",
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "DELAY",
+                            Package ()
+                            {
+                                One
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "PMICVREGVOTE",
+                            Package ()
+                            {
+                                "PPP_RESOURCE_ID_LDO30_A",
+                                One,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x25,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        },
+
+                        Package ()
+                        {
+                            "TLMMGPIO",
+                            Package ()
+                            {
+                                0x24,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero,
+                                Zero
+                            }
+                        }
+                    }
+                },

@@ -1,0 +1,54 @@
+// op3_fpnt_op3f1020.asli — Verified Stage-1/2 ACPI Device Node for OnePlus 3
+// FPC1020-1245 Fingerprint Sensor (MSM8996 / QSEE_SPI_DEVICE_5 / op3fpcwbdi.sys).
+//
+// Hardware source: op3_dtb00.dts L15538 (fpc,fpc1020), zero GPIO overlap with
+// unified_master_r128/dsdt_unified_r128.dsl (TLMM GPIO 14, 86, 95 unused elsewhere).
+//
+// Notes:
+//  1. Device (TREE) (_HID="QCOM24BA", QcTree8996.bypass4_cpu0.sys) is ALREADY live
+//     in DSDT and maps {2A51AA84-2DFF-468C-9629-B50103B969D9} -> fpctzapp.mbn.
+//  2. Uses distinct _HID="OP3F1020" so stock HP fpc_wbdi.dll (which hardcodes
+//     "tzfingerprint" and incompatible 2-word framing) never binds.
+//  3. Stage-1 live testing works WITHOUT modifying DSDT via ROOT\OP3FPC\0000
+//     (stage_op3fpcwbdi_hive.py); include this .asli under Scope (\_SB) when
+//     integrating OP3F1020 natively into a unified DSDT build.
+
+        Device (FPNT)
+        {
+            Name (_HID, "OP3F1020")
+            Name (_UID, Zero)
+            Name (_DEP, Package (0x03)
+            {
+                \_SB.GIO0,
+                \_SB.SCM0,
+                \_SB.TREE
+            })
+            Name (_CRS, ResourceTemplate ()
+            {
+                // fpc,irq-gpio = TLMM GPIO 95 (0x005F), active-high rising-edge wake
+                GpioInt (Edge, ActiveHigh, ExclusiveAndWake, PullDown, 0x0000,
+                    "\\_SB.GIO0", 0x00, ResourceConsumer, ,
+                    )
+                    {
+                        0x005F
+                    }
+                // fpc,reset-gpio = TLMM GPIO 86 (0x0056)
+                GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
+                    "\\_SB.GIO0", 0x00, ResourceConsumer, ,
+                    )
+                    {
+                        0x0056
+                    }
+                // fpc,gpio_1V8_EN = TLMM GPIO 14 (0x000E)
+                GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
+                    "\\_SB.GIO0", 0x00, ResourceConsumer, ,
+                    )
+                    {
+                        0x000E
+                    }
+            })
+            Method (_STA, 0, NotSerialized)
+            {
+                Return (0x0F)
+            }
+        }

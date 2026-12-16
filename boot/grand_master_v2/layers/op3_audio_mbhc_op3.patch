@@ -1,0 +1,49 @@
+--- a/native/bootshim32/op3_audio.asli
++++ b/native/bootshim32/op3_audio.asli
+@@ -1282,21 +1282,11 @@
+ 
+                         Device (MBHC)
+                         {
++                            // OP3 (MSM8996) has no external US/Euro headset switch IC:
++                            // PM01 0x0508 (PM8994 MPP2) is VADC rf_mpp2 (AIN AMUX_2).
++                            // Omitting _CRS and GPNF makes qcauddev8996.sys run cleanly
++                            // with 0 MBHC GPIOs (wcd_mbhc_swap_gnd_mic returns 1).
+                             Name (_ADR, Zero)  // _ADR: Address
+-                            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+-                            {
+-                                Name (RBUF, ResourceTemplate ()
+-                                {
+-                                    GpioIo (Exclusive, PullDown, 0x0000, 0x0000, IoRestrictionNone,
+-                                        "\\_SB.PM01", 0x00, ResourceConsumer,
+-                                        )
+-                                        {   // Pin list
+-                                            0x0508
+-                                        }
+-                                })
+-                                Return (RBUF) /* \_SB_.ADSP.SLM1.ADCM.AUDD.MBHC._CRS.RBUF */
+-                            }
+-
+                             Method (BFSZ, 0, NotSerialized)
+                             {
+                                 Name (SIZE, Package (0x01)
+@@ -1304,20 +1294,6 @@
+                                     0x0800
+                                 })
+                                 Return (SIZE) /* \_SB_.ADSP.SLM1.ADCM.AUDD.MBHC.BFSZ.SIZE */
+-                            }
+-
+-                            Method (GPNF, 0, NotSerialized)
+-                            {
+-                                Name (GPIO, Package (0x01)
+-                                {
+-                                    Package (0x03)
+-                                    {
+-                                        One, 
+-                                        Zero, 
+-                                        Zero
+-                                    }
+-                                })
+-                                Return (GPIO) /* \_SB_.ADSP.SLM1.ADCM.AUDD.MBHC.GPNF.GPIO */
+                             }
+                         }
+ 
