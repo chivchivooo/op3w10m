@@ -72,9 +72,11 @@ The OnePlus 3 ships with a 64-bit Android Little Kernel (`aboot`), while Windows
 
 | Driver | Source Directory | Size | Verified Release SHA-256 | Role |
 | --- | --- | ---: | --- | --- |
-| `op3touch.sys` | `drivers/op3touch/` | 40,960 B | `a1ddbc56b216a190a39cab3d8a18c35d4e45d5eb492965fab55d1d4e210945e6` | 10-slot `S3718AR` touch (`4319×7679`, `Prediction=1`), `S1302` SpbCx Back/Search, `PMI8994 MPP4` key backlight, `FPC1020` Home, Alert Slider, dynamic `USBIN` VBUS. The source has moved on since the release: ringer profile instead of mute, key vibration, UFS link sleep |
-| `op3batt.sys` | `drivers/op3batt/` | 28,672 B | `b651a62e397f7feaccf5257c1dcf515be499c1bb6af85f4033577e097472d09d` | TI `BQ27541` fuel gauge, `PMI8994` RO Observer, top-left RGB charging LED (Dash Charge OFF). The source has moved on: fewer readings while the display is off |
-| `op3fpcwbdi.sys` | `drivers/op3fpcwbdi/` | 40,960 B | `5c6d96a19f552ba28c7f2f79d1bc0086fa638176bb23cfc74703a809da0c33bf` | WBDI biometric driver (`SPDRP_EXCLUSIVE`, `ACPI\OP3F1020\0`) bridging retail WHQL `FpcSensorAdapter`/`FpcEngineAdapter` to OP3-signed `fpctzapp.mbn`. The source has moved on: no polling while the display is off, better enrollment, shares the sensor with the Home button |
+| `op3touch.sys` | `drivers/op3touch/` | 40,960 B | `882f5ce004ed54b6e9f193bc9db0fb36f43ee78192c9ca194fa14fae70a38d5f` | 10-slot `S3718AR` touch (`4319×7679`, `Prediction=1`), `S1302` SpbCx Back/Search, `PMI8994 MPP4` key backlight, `FPC1020` Home, Alert Slider (ringer profile), key vibration, dynamic `USBIN` VBUS, UFS link sleep |
+| `op3batt.sys` | `drivers/op3batt/` | 28,672 B | `33f7a5cce73b8d0afa0263fd69090c47fe55fa8beb5d53bcc705f87ca68ac07d` | TI `BQ27541` fuel gauge, `PMI8994` RO Observer, top-left RGB charging LED (Dash Charge OFF). |
+| `op3fpcwbdi.sys` | `drivers/op3fpcwbdi/` | 45,056 B | `befa61bab3cf2d1e8b8b94e7ecbda703eed793792ccbfa108fc55b2d37723f9e` | WBDI biometric driver (`SPDRP_EXCLUSIVE`, `ACPI\OP3F1020\0`) bridging retail WHQL `FpcSensorAdapter`/`FpcEngineAdapter` to OP3-signed `fpctzapp.mbn`. |
+| `op3haptics.sys` | `drivers/op3haptics/` | 7,680 B | `f51b5abe1c05a6439ad5a7a2ffb6ec57d8ca1feeb797399b34d6ffda95312773` | Vibration motor (PMI8996 haptics, ERM), experimental |
+| `op3usbc.sys` | `drivers/op3usbc/` | 28,672 B | `37d7a2b8fc414e5329b22b16e1dff20b0631bb8dfd10e3cde3389be42f89b842` | USB accessories (`FUSB301`, host role, 5 V), experimental |
 
 ---
 

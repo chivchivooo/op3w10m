@@ -47,9 +47,9 @@ This creates `./out/EFIESP-4k.img` (64 MiB), `./out/PLAT-4k.img` (16 MiB), and `
 
 ## 3. Stage the Clean-Room OnePlus 3 Drivers
 
-> **Do not mix versions.** Use either everything from Release `v1.0.0` (drivers and the v2 image), or everything from this source tree (drivers, the patchers below and the v3 image). The source tree is newer.
+> **Do not mix versions.** Use the drivers of Release `v2.0.0` or of this source tree together with the patchers below and the v3 image. `op3touch.sys` must not run with the v2 image.
 
-Download prebuilt `op3touch.sys`, `op3batt.sys`, and `op3fpcwbdi.sys` from GitHub Release `v1.0.0` (verify against `SHA256SUMS.txt`), **or** build them from source on Linux/WSL2:
+Download prebuilt `op3touch.sys`, `op3batt.sys`, and `op3fpcwbdi.sys` from GitHub Release `v2.0.0` (verify against `SHA256SUMS.txt`), **or** build them from source on Linux/WSL2:
 
 ```bash
 bash drivers/op3touch/build_op3touch.sh     op3touch.sys
@@ -134,9 +134,10 @@ Copy patched drivers to `MainOS\Windows\System32\Drivers\` under their original 
 
 ---
 
-## 5. Get or Build the Boot Image
+## 5. Build the Boot Image
 
-- **Prebuilt v2 (easiest):** Download `op3_w10m_grand_master_v2_unguarded.img` from GitHub Release `v1.0.0` and verify its SHA-256 against `SHA256SUMS.txt`.
+There is no prebuilt image to download: it would contain firmware of HP and OnePlus. Build it from your own files.
+
 - **v3 from source, newest:** see [boot/grand_master_v3/README.md](../boot/grand_master_v3/README.md). In step 4 use `op3_w10m_grand_master_v3.img` in place of the v2 name.
 - **v2 from source (Linux/WSL2):** Place your extracted `elite-x3-uefi-nopatch.fd`, `mcfg.acp`, `facp.acp`, `facs.acp`, `madt.acp`, `gtdt.acp`, `csrt.acp`, `stock-dtb-section.bin`, `stock-ramdisk.gz`, and `aboot.img` into `PROPRIETARY_DIR`, then run:
   ```bash

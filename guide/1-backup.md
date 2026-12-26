@@ -15,7 +15,7 @@
   ```bash
   pip install pefile capstone unicorn python-registry
   ```
-- **Linux or WSL2** with `dosfstools` and `mtools` (to create the 4K FAT16 images). Only install `clang`, `lld`, `llvm`, and `acpica-tools` if you want to compile the boot image or drivers from source instead of using the prebuilt Release `v1.0.0` binaries.
+- **Linux or WSL2** with `dosfstools` and `mtools` (to create the 4K FAT16 images). Only install `clang`, `lld`, `llvm`, and `acpica-tools` if you want to compile the boot image or drivers from source instead of using prebuilt ones. Release `v2.0.0` contains drivers only, so its boot image (v3) has to be built.
 - **HP Elite x3 Windows 10 Mobile FFU** (`10.0.14393.953`, e.g. `MR5_Elite_x3-retail-0002.0000.0037.0001`), legally obtained on your own (not distributed in this repository).
 - **For offline registry hive patchers:** `hivedit.py` from `w10m-alioth-liveboot`, placed in `tools/` (or set `HIVEDIT_DIR=/path/to/dir`).
 

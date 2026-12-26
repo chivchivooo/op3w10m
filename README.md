@@ -88,7 +88,7 @@ op3w10m/
 
 ## Building Clean-Room Drivers
 
-The clean-room ARM32 WDM drivers build with Clang + LLD (`clang`, `lld-link`, `llvm-dlltool`, `python3`). `op3touch`, `op3batt` and `op3fpcwbdi` are newer than the `v1.0.0` release, and `op3haptics` and `op3usbc` are not in it:
+The clean-room ARM32 WDM drivers build with Clang + LLD (`clang`, `lld-link`, `llvm-dlltool`, `python3`). Release `v2.0.0` contains all five prebuilt; they need the v3 boot image:
 
 ```bash
 bash drivers/op3touch/build_op3touch.sh     op3touch.sys

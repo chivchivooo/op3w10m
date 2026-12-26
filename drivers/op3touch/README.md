@@ -4,7 +4,7 @@ Clean-room ARM32 WDM HID minidriver for the OnePlus 3 on Windows 10 Mobile `10.0
 
 **Status:** in daily use on one phone. Touch, keys, slider and key vibration are confirmed by hand.
 
-> **Before using this version with a boot image from this repository:** the disk link sleep (`op3_ufs_hib.inc.c`) needs an image that keeps the UFS reference clock on during standby. Use [boot/grand_master_v3](../../boot/grand_master_v3/README.md), not v2. The prebuilt driver of release `v1.0.0` does not contain this part.
+> **Before using this version with a boot image from this repository:** the disk link sleep (`op3_ufs_hib.inc.c`) needs an image that keeps the UFS reference clock on during standby. Use [boot/grand_master_v3](../../boot/grand_master_v3/README.md), not v2.
 
 ## Alert slider
 
