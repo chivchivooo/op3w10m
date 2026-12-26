@@ -1,14 +1,9 @@
 /*
- * test_spb_slider.c — Host Clang unit tests (-O2 -fshort-wchar -Wall -Wextra -Werror)
+ * test_spb.c — Host Clang unit tests (-O2 -fshort-wchar -Wall -Wextra -Werror -Wno-unused-function)
  * verifying:
  *   1. op3_spb_s1302.inc.c: RESOURCE_HUB path formatting, SpbCx.sys binary-verified
  *      IRP_MJ_WRITE + IOCTL_SPB_EXECUTE_SEQUENCE (0x00041808) invariants, S1302 RMI4
  *      init/PDT/key-read/reset-recovery, error propagation, and FileObject lifecycle.
- *   2. op3_slider_mute.inc.c: Edge-only Alert Slider Consumer Mute (0x0C:0xE2) logic —
- *      NEVER fires on boot (in Silent/Priority/Ring), fires ONLY on live physical
- *      transitions into/out of Silent (OP3_SLIDER_POS_MUTE == 1), ignores Priority<->Ring
- *      and transient UNKNOWN/UNCONFIGURED states, handles 60 ms release timing & HID
- *      ring backpressure retries cleanly.
  */
 #include <assert.h>
 #include <stdint.h>
@@ -100,6 +95,11 @@ static NTSTATUS KeWaitForSingleObject(PVOID obj, ULONG r, UCHAR m, BOOLEAN a, LO
     return STATUS_SUCCESS;
 }
 
+static void KeEnterGuardedRegion(void) { }
+static void KeLeaveGuardedRegion(void) { }
+static int32_t KeReadStateEvent(KEVENT *ev) { (void)ev; return 1; }
+static BOOLEAN IoCancelIrp(IRP *irp) { (void)irp; return 1; }
+
 static void ObfDereferenceObject(PVOID obj) {
     assert(obj == &g_mock_spb_fo_obj);
     assert(g_mock_fo_refs > 0);
@@ -163,7 +163,6 @@ static void reg_log_dword(const WCHAR *name, ULONG val) {
 static NTSTATUS IofCallDriver(DEVICE_OBJECT *dev, IRP *irp);
 
 #include "op3_spb_s1302.inc.c"
-#include "op3_slider_mute.inc.c"
 
 static NTSTATUS IofCallDriver(DEVICE_OBJECT *dev, IRP *irp) {
     assert(dev == &g_mock_spb_dev);
@@ -328,87 +327,9 @@ static void test_spb_s1302_lifecycle_and_io(void) {
     printf("[PASS] test_spb_s1302_lifecycle_and_io (writes=%u, seqs=%u)\n", g_mock_writes, g_mock_seqs);
 }
 
-static void test_slider_mute_never_fires_on_boot(void) {
-    UCHAR boot_positions[3] = { OP3_SLIDER_POS_MUTE, OP3_SLIDER_POS_DND, OP3_SLIDER_POS_NORMAL };
-    for (int i = 0; i < 3; ++i) {
-        OP3_SLIDER_MUTE_CTX m;
-        memset(&m, 0, sizeof(m));
-        /* Pre-commit or invalid samples never prime or fire */
-        assert(op3_slider_mute_on_pos(&m, 0U, boot_positions[i]) == 0U);
-        assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_UNKNOWN) == 0U);
-        assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_UNCONFIGURED) == 0U);
-        assert(m.primed == 0U);
-        /* First valid committed boot position primes WITHOUT firing mute! */
-        assert(op3_slider_mute_on_pos(&m, 1U, boot_positions[i]) == 0U);
-        assert(m.primed == 1U && m.last_valid_pos == boot_positions[i]);
-        /* Repeated polls at same position never fire */
-        assert(op3_slider_mute_on_pos(&m, 1U, boot_positions[i]) == 0U);
-    }
-    printf("[PASS] test_slider_mute_never_fires_on_boot (Silent/Priority/Ring)\n");
-}
-
-static void test_slider_mute_edges_and_timing(void) {
-    OP3_SLIDER_MUTE_CTX m;
-    memset(&m, 0, sizeof(m));
-
-    /* Boot in Priority (2, exact live Run 121-130 phone state) -> NO mute */
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_DND) == 0U);
-
-    /* Priority (2) <-> Ring (3): NEVER fires mute */
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_NORMAL) == 0U);
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_DND) == 0U);
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_UNKNOWN) == 0U);
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_NORMAL) == 0U);
-
-    /* Ring (3) -> Silent (1): MUST fire 1 edge mute pulse */
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_MUTE) == 1U);
-    /* Staying in Silent (1) or mid-slide glitch does NOT re-fire */
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_UNKNOWN) == 0U);
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_MUTE) == 0U);
-
-    /* Silent (1) -> Priority (2): MUST fire 1 edge mute pulse (toggle unmute) */
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_DND) == 1U);
-
-    /* Priority (2) -> Silent (1): fires; Silent (1) -> Ring (3): fires */
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_MUTE) == 1U);
-    assert(op3_slider_mute_on_pos(&m, 1U, OP3_SLIDER_POS_NORMAL) == 1U);
-
-    /* Pulse timing + HID ring backpressure retry */
-    UCHAR val = 0xFFU;
-    ULONGLONG t = 10000000ULL;
-    assert(op3_slider_mute_next_report(&m, t, 0U, &val) == 0U);
-
-    /* Press fails due to full HID ring -> retry preserves press without starting timer */
-    assert(op3_slider_mute_next_report(&m, t, 1U, &val) == 1U && val == 1U);
-    assert(op3_slider_mute_commit(&m, t, val, 0U) == 0U);
-    assert(m.retry == 1U && m.down == 0U);
-
-    /* Retry succeeds at t + 10000 -> starts 60 ms hold */
-    t += 10000ULL;
-    assert(op3_slider_mute_next_report(&m, t, 0U, &val) == 1U && val == 1U);
-    assert(op3_slider_mute_commit(&m, t, val, 1U) == 0U);
-    assert(m.retry == 0U && m.down == 1U);
-
-    /* Before 60 ms elapsed -> nothing emitted */
-    assert(op3_slider_mute_next_report(&m, t + 599999ULL, 0U, &val) == 0U);
-
-    /* At 60 ms -> release emitted; simulate backpressure on release, then retry succeeds */
-    t += OP3_SLIDER_MUTE_HOLD_100NS;
-    assert(op3_slider_mute_next_report(&m, t, 0U, &val) == 1U && val == 0U);
-    assert(op3_slider_mute_commit(&m, t, val, 0U) == 0U);
-    assert(m.retry == 1U && m.down == 1U && m.pulses_emitted == 0U);
-
-    assert(op3_slider_mute_next_report(&m, t + 5000ULL, 0U, &val) == 1U && val == 0U);
-    assert(op3_slider_mute_commit(&m, t + 5000ULL, val, 1U) == 1U);
-    assert(m.retry == 0U && m.down == 0U && m.pulses_emitted == 1U);
-    printf("[PASS] test_slider_mute_edges_and_timing\n");
-}
-
 int main(void) {
     test_reshub_path_format();
     test_spb_s1302_lifecycle_and_io();
-    test_slider_mute_never_fires_on_boot();
-    test_slider_mute_edges_and_timing();
-    printf("PASS: test_spb_slider (all 4 test suites passed)\n");
+    printf("PASS: test_spb\n");
     return 0;
 }

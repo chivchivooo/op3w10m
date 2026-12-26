@@ -1,0 +1,846 @@
+Drop all runtime votes for LDO12_A and LDO28_A. They supply the UFS PHY and must stay on.
+
+--- a/native/bootshim32/op3_gpu_pep_scopes.asli
++++ b/native/bootshim32/op3_gpu_pep_scopes.asli
+@@ -199,24 +199,6 @@
+                                         }
+                                     }, 
+ 
+-                                    Package ()
+-                                    {
+-                                        "PMICVREGVOTE", 
+-                                        Package ()
+-                                        {
+-                                            "PPP_RESOURCE_ID_LDO28_A", 
+-                                            One, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero
+-                                        }
+-                                    }, 
+-
+                                     Package ()
+                                     {
+                                         "TLMMGPIO", 
+@@ -359,24 +341,6 @@
+                                         }
+                                     }, 
+ 
+-                                    Package ()
+-                                    {
+-                                        "PMICVREGVOTE", 
+-                                        Package ()
+-                                        {
+-                                            "PPP_RESOURCE_ID_LDO28_A", 
+-                                            One, 
+-                                            0x000E1D48, 
+-                                            0x84D0, 
+-                                            One, 
+-                                            Zero, 
+-                                            One, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero
+-                                        }
+-                                    }, 
+-
+                                     Package ()
+                                     {
+                                         "TLMMGPIO", 
+@@ -14884,24 +14848,6 @@
+                                             "smmu_mdp_ahb_clk", 
+                                             0x02
+                                         }
+-                                    }, 
+-
+-                                    Package ()
+-                                    {
+-                                        "PMICVREGVOTE", 
+-                                        Package ()
+-                                        {
+-                                            "PPP_RESOURCE_ID_LDO28_A", 
+-                                            One, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero
+-                                        }
+                                     }
+                                 }, 
+ 
+@@ -15102,24 +15048,6 @@
+                                             "smmu_mdp_ahb_clk", 
+                                             One
+                                         }
+-                                    }, 
+-
+-                                    Package ()
+-                                    {
+-                                        "PMICVREGVOTE", 
+-                                        Package ()
+-                                        {
+-                                            "PPP_RESOURCE_ID_LDO28_A", 
+-                                            One, 
+-                                            0x000E1D48, 
+-                                            0xA7F8, 
+-                                            One, 
+-                                            Zero, 
+-                                            One, 
+-                                            Zero, 
+-                                            Zero, 
+-                                            Zero
+-                                        }
+                                     }
+                                 }
+                             }, 
+--- a/native/bootshim32/op3_modem_spcc.asli
++++ b/native/bootshim32/op3_modem_spcc.asli
+@@ -15,7 +15,7 @@
+                             Zero
+                         },
+ 
+-                        Package (0x0B)
++                        Package (0x0A)
+                         {
+                             "PSTATE",
+                             Zero,
+@@ -41,24 +41,6 @@
+                                 }
+                             },
+ 
+-                            Package (0x02)
+-                            {
+-                                "PMICVREGVOTE",
+-                                Package (0x0A)
+-                                {
+-                                    "PPP_RESOURCE_ID_LDO12_A",
+-                                    One,
+-                                    0x001B7740,
+-                                    0x0002EEAA,
+-                                    One,
+-                                    Zero,
+-                                    One,
+-                                    Zero,
+-                                    Zero,
+-                                    Zero
+-                                }
+-                            },
+-
+                             Package (0x02)
+                             {
+                                 "REQUIRED_RESOURCE",
+@@ -137,28 +119,10 @@
+                             }
+                         },
+ 
+-                        Package (0x0A)
++                        Package (0x09)
+                         {
+                             "PSTATE",
+                             One,
+-                            Package (0x02)
+-                            {
+-                                "PMICVREGVOTE",
+-                                Package (0x0A)
+-                                {
+-                                    "PPP_RESOURCE_ID_LDO12_A",
+-                                    One,
+-                                    Zero,
+-                                    Zero,
+-                                    Zero,
+-                                    Zero,
+-                                    Zero,
+-                                    Zero,
+-                                    Zero,
+-                                    Zero
+-                                }
+-                            },
+-
+                             Package (0x02)
+                             {
+                                 "REQUIRED_RESOURCE",
+--- a/native/bootshim32/op3_qc_pep_scopes.asli
++++ b/native/bootshim32/op3_qc_pep_scopes.asli
+@@ -985,7 +985,7 @@
+                         "\\_SB.USB2"
+                     }, 
+ 
+-                    Package (0x06)
++                    Package (0x04)
+                     {
+                         "DEBUG_ON", 
+                         Package (0x02)
+@@ -1006,42 +1006,6 @@
+                             }
+                         }, 
+ 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                0x001B7740, 
+-                                0xA08C, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                0x000F4240, 
+-                                0x6590, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "FOOTSWITCH", 
+@@ -1080,7 +1044,7 @@
+                         "\\_SB.URS0"
+                     }, 
+ 
+-                    Package (0x15)
++                    Package (0x13)
+                     {
+                         "DEBUG_ON", 
+                         Package (0x02)
+@@ -1101,42 +1065,6 @@
+                             }
+                         }, 
+ 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                0x001B7740, 
+-                                0xA08C, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                0x000F4240, 
+-                                0x6590, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "FOOTSWITCH", 
+@@ -1532,44 +1460,10 @@
+                     "WORKAROUND",
+                     "OP3_RAILS_ON",
+                     "BOOT",
+-                    Package (0x0A)
++                    Package (0x08)
+                     {
+                         "RESOURCES",
+                         Package (0x02)
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A",
+-                                One,
+-                                0x000E1D48,
+-                                0x00006590,
+-                                One,
+-                                Zero,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A",
+-                                One,
+-                                0x001B7740,
+-                                0x00004E20,
+-                                One,
+-                                Zero,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-                        Package (0x02)
+                         {
+                             "PMICVREGVOTE",
+                             Package (0x0A)
+--- a/native/bootshim32/op3_usbfn_pep_scopes.asli
++++ b/native/bootshim32/op3_usbfn_pep_scopes.asli
+@@ -163,28 +163,10 @@
+                         }
+                     }, 
+ 
+-                    Package (0x12)
++                    Package (0x10)
+                     {
+                         "DSTATE", 
+                         Zero, 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                0x001B7740, 
+-                                0xA08C, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "PMICVREGVOTE", 
+@@ -203,24 +185,6 @@
+                             }
+                         }, 
+ 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                0x000E1D48, 
+-                                0x6590, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "FOOTSWITCH", 
+@@ -371,7 +335,7 @@
+                         }
+                     }, 
+ 
+-                    Package (0x12)
++                    Package (0x10)
+                     {
+                         "DSTATE", 
+                         One, 
+@@ -518,24 +482,6 @@
+                             }
+                         }, 
+ 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                0x001B7740, 
+-                                0x03E8, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "PMICVREGVOTE", 
+@@ -552,28 +498,10 @@
+                                 Zero, 
+                                 Zero
+                             }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                0x000E1D48, 
+-                                0x03E8, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+                         }
+                     }, 
+ 
+-                    Package (0x13)
++                    Package (0x11)
+                     {
+                         "DSTATE", 
+                         0x02, 
+@@ -728,24 +656,6 @@
+                             }
+                         }, 
+ 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                0x001B7740, 
+-                                0x03E8, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "PMICVREGVOTE", 
+@@ -762,28 +672,10 @@
+                                 Zero, 
+                                 Zero
+                             }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                0x000E1D48, 
+-                                0x03E8, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+                         }
+                     }, 
+ 
+-                    Package (0x13)
++                    Package (0x11)
+                     {
+                         "DSTATE", 
+                         0x03, 
+@@ -954,42 +846,6 @@
+                                 Zero, 
+                                 Zero
+                             }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+                         }
+                     }, 
+ 
+@@ -1103,28 +959,10 @@
+                         }
+                     }, 
+ 
+-                    Package (0x12)
++                    Package (0x10)
+                     {
+                         "DSTATE", 
+                         Zero, 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                0x001B7740, 
+-                                0xA08C, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "PMICVREGVOTE", 
+@@ -1143,24 +981,6 @@
+                             }
+                         }, 
+ 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                0x000E1D48, 
+-                                0x6590, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "FOOTSWITCH", 
+@@ -1311,7 +1131,7 @@
+                         }
+                     }, 
+ 
+-                    Package (0x12)
++                    Package (0x10)
+                     {
+                         "DSTATE", 
+                         One, 
+@@ -1458,24 +1278,6 @@
+                             }
+                         }, 
+ 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                0x001B7740, 
+-                                0x03E8, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "PMICVREGVOTE", 
+@@ -1492,28 +1294,10 @@
+                                 Zero, 
+                                 Zero
+                             }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                0x000E1D48, 
+-                                0x03E8, 
+-                                One, 
+-                                Zero, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+                         }
+                     }, 
+ 
+-                    Package (0x12)
++                    Package (0x10)
+                     {
+                         "DSTATE", 
+                         0x02, 
+@@ -1658,24 +1442,6 @@
+                             }
+                         }, 
+ 
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                0x001B7740, 
+-                                0x03E8, 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+                         Package (0x02)
+                         {
+                             "PMICVREGVOTE", 
+@@ -1692,28 +1458,10 @@
+                                 Zero, 
+                                 Zero
+                             }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+                         }
+                     }, 
+ 
+-                    Package (0x13)
++                    Package (0x11)
+                     {
+                         "DSTATE", 
+                         0x03, 
+@@ -1884,42 +1632,6 @@
+                                 Zero, 
+                                 Zero
+                             }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A", 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+-                        }, 
+-
+-                        Package (0x02)
+-                        {
+-                            "PMICVREGVOTE", 
+-                            Package (0x0A)
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A", 
+-                                One, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero, 
+-                                Zero
+-                            }
+                         }
+                     }, 
+ 
+--- a/native/bootshim32/op3_wifi_bpcc.asli
++++ b/native/bootshim32/op3_wifi_bpcc.asli
+@@ -171,42 +171,6 @@
+                                 0x17D78400,
+                                 0x0BEBC200
+                             }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A",
+-                                One,
+-                                0x000E1D48,
+-                                0x5DC0,
+-                                One,
+-                                Zero,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A",
+-                                One,
+-                                0x001B7740,
+-                                0x5DC0,
+-                                One,
+-                                Zero,
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+                         }
+                     },
+ 
+@@ -365,42 +329,6 @@
+                             }
+                         },
+ 
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO28_A",
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+-                        Package ()
+-                        {
+-                            "PMICVREGVOTE",
+-                            Package ()
+-                            {
+-                                "PPP_RESOURCE_ID_LDO12_A",
+-                                One,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero,
+-                                Zero
+-                            }
+-                        },
+-
+                         Package ()
+                         {
+                             "EXECUTE_FUNCTION",

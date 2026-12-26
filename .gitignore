@@ -6,6 +6,7 @@
 *.exp
 *.pdb
 *.map
+*.layout
 *.aml
 *.out
 *.log

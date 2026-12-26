@@ -155,6 +155,16 @@ static __attribute__((noinline)) NTSTATUS op3_spb_s1302_open(OP3_SPB_S1302_CTX *
     return STATUS_SUCCESS;
 }
 
+/* The IRP is freed by a special kernel APC in this very thread, which then sets the event. With those
+ * APCs held off, "event not set" proves the IRP still exists, so it can be cancelled safely. */
+static __attribute__((noinline, minsize)) void op3_spb_wait(IRP *irp, KEVENT *ev, LONGLONG *to) {
+    if (KeWaitForSingleObject(ev, 0, 0, 0, to) != (NTSTATUS)0x00000102L) return;
+    KeEnterGuardedRegion();
+    if (!KeReadStateEvent(ev)) IoCancelIrp(irp);
+    KeLeaveGuardedRegion();
+    KeWaitForSingleObject(ev, 0, 0, 0, 0);
+}
+
 /* Single 2-byte I2C register write via SpbCx IRP_MJ_WRITE (PASSIVE_LEVEL only). */
 static __attribute__((noinline)) int op3_spb_s1302_write_reg(OP3_SPB_S1302_CTX *ctx, UCHAR reg, UCHAR val) {
     if (!ctx || !ctx->open_ok || !ctx->dev || !ctx->fo) return -10;
@@ -178,7 +188,8 @@ static __attribute__((noinline)) int op3_spb_s1302_write_reg(OP3_SPB_S1302_CTX *
     (irp->CurrentStackLocation - 1)->FileObject = ctx->fo;
     NTSTATUS st = IofCallDriver(ctx->dev, irp);
     if (st == STATUS_PENDING) {
-        KeWaitForSingleObject(&ev, 0, 0, 0, 0);
+        LONGLONG to = -5000000LL; /* 500 ms cancel-safe SPB timeout */
+        op3_spb_wait(irp, &ev, &to);
         st = iosb.Status;
     }
     ctx->last_rc = (ULONG)st;
@@ -232,7 +243,8 @@ static __attribute__((noinline)) int op3_spb_s1302_read_reg(OP3_SPB_S1302_CTX *c
     (irp->CurrentStackLocation - 1)->FileObject = ctx->fo;
     NTSTATUS st = IofCallDriver(ctx->dev, irp);
     if (st == STATUS_PENDING) {
-        KeWaitForSingleObject(&ev, 0, 0, 0, 0);
+        LONGLONG to = -5000000LL; /* 500 ms cancel-safe SPB timeout */
+        op3_spb_wait(irp, &ev, &to);
         st = iosb.Status;
     }
     ctx->last_rc = (ULONG)st;
@@ -251,6 +263,17 @@ static int op3_spb_s1302_configure(OP3_SPB_S1302_CTX *ctx, UCHAR f01_ctrl, UCHAR
         return -1;
     }
     return op3_spb_s1302_read_reg(ctx, f01_data, status, 2U);
+}
+
+static int op3_spb_s1302_set_sleep(OP3_SPB_S1302_CTX *ctx, UCHAR f01_ctrl, UCHAR f01_data, BOOLEAN sleep) {
+    if (!ctx || !ctx->open_ok) return -1;
+    if (op3_spb_s1302_write_reg(ctx, 0xFFU, 0x00U) != 0) return -1;
+    if (sleep) {
+        (void)op3_spb_s1302_write_reg(ctx, (UCHAR)(f01_ctrl + 1U), 0x00U);
+        return op3_spb_s1302_write_reg(ctx, f01_ctrl, 0x81U /* Configured | SensorSleep */);
+    }
+    UCHAR st[2] = { 0, 0 };
+    return op3_spb_s1302_configure(ctx, f01_ctrl, f01_data, st);
 }
 
 static int op3_spb_s1302_init_chip(OP3_SPB_S1302_CTX *ctx, UCHAR *f01_ctrl_out, UCHAR *f01_data_out) {

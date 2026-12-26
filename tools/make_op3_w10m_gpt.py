@@ -53,9 +53,10 @@ def main():
     assert crc32(chk) == orig_crc, "Original primary GPT header CRC mismatch!"
 
     my_lba, alt_lba, first_lba, last_lba = struct.unpack_from("<QQQQ", hdr, 24)
+    disk_guid = uuid.UUID(bytes_le=bytes(hdr[56:72]))
     pe_lba, old_nents, ent_sz = struct.unpack_from("<QII", hdr, 72)
     assert (my_lba, first_lba, pe_lba, ent_sz) == (1, 6, 2, 128)
-    print(f"Verified original GPT: alt_lba={alt_lba}, last_lba={last_lba}, old_nents={old_nents}")
+    print(f"Verified original GPT: DiskGUID={disk_guid}, alt_lba={alt_lba}, last_lba={last_lba}, old_nents={old_nents}")
 
     new_nents = 32  # 32 * 128 = 4096 bytes (fits in 1 4K LBA)
     ents = bytearray(new_nents * ent_sz)
@@ -96,6 +97,7 @@ def main():
     args.out_bak.parent.mkdir(parents=True, exist_ok=True)
     args.out_bak.write_bytes(bytes(ents) + bytes(bak_hdr))
     print(f"Wrote {args.out_pri} ({args.out_pri.stat().st_size} B) and {args.out_bak} ({args.out_bak.stat().st_size} B, seek={bak_pe_lba})")
+    print(f"TARGET_DISK_GUID={disk_guid}")
 
 if __name__ == "__main__":
     main()

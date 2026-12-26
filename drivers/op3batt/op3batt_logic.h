@@ -406,6 +406,41 @@ static inline OP3B_BOOLEAN op3b_update_state(OP3B_STATE *st, const OP3B_RAW_SAMP
     return op3b_should_notify(st, prev_ps, prev_soc, prev_valid);
 }
 
+/* ---- When to look: a full poll is slow and rare, the cable is one register read and is looked at often. ---- */
+#define OP3B_POLL_FAST_MS               1000
+#define OP3B_POLL_STEADY_MS             5000
+#define OP3B_POLL_DISPOFF_MS            60000
+#define OP3B_FAST_POLL_COUNT            3U
+#define OP3B_CABLE_LOOK_MS              300
+#define OP3B_CABLE_LOOK_DISPOFF_MS      3000   /* on battery with the display off, as often as op3touch.sys wakes up */
+
+typedef struct {
+    OP3B_ULONG ticks;       /* full polls since the start or since the cable changed */
+    int        left_ms;     /* until the next full poll, 0: count anew */
+} OP3B_SCHED;
+
+static inline int op3b_sched_wait(OP3B_SCHED *s, OP3B_BOOLEAN display_on, OP3B_BOOLEAN ac_online) {
+    OP3B_BOOLEAN rest = (!display_on && !ac_online) ? 1U : 0U;
+    int look = rest ? OP3B_CABLE_LOOK_DISPOFF_MS : OP3B_CABLE_LOOK_MS;
+    if (s->left_ms <= 0) {
+        s->left_ms = (s->ticks < OP3B_FAST_POLL_COUNT) ? OP3B_POLL_FAST_MS : rest ? OP3B_POLL_DISPOFF_MS : OP3B_POLL_STEADY_MS;
+    }
+    return s->left_ms < look ? s->left_ms : look;
+}
+
+/* The wait is over. Returns 1 if a full poll is due. */
+static inline OP3B_BOOLEAN op3b_sched_due(OP3B_SCHED *s, int waited_ms, OP3B_BOOLEAN cable_changed) {
+    s->left_ms -= waited_ms;
+    if (cable_changed) {
+        s->ticks = 0U;      /* the charger needs a moment to settle: a few fast polls follow */
+        s->left_ms = 0;
+        return 1U;
+    }
+    if (s->left_ms > 0) return 0U;
+    s->ticks++;
+    return 1U;
+}
+
 static inline OP3B_NTSTATUS op3b_copy_wstr(
     const OP3B_WCHAR *src,
     OP3B_ULONG wchar_count_incl_nul,

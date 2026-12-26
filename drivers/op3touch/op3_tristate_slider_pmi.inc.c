@@ -368,21 +368,22 @@ static UCHAR op3_tristate_slider_read(OP3_TRISTATE_SLIDER_CTX *s, ULONG *raw_out
 }
 
 /* Poll from op3_fpc_thread (~4 Hz) at PASSIVE_LEVEL. Telemetry only, no input injection. */
-static __attribute__((noinline)) void op3_tristate_slider_tick(OP3_TRISTATE_SLIDER_CTX *s) {
-    if (!s || !s->ok) return;
+static __attribute__((noinline)) UCHAR op3_tristate_slider_tick(OP3_TRISTATE_SLIDER_CTX *s) {
+    if (!s || !s->ok) return 0U;
     ULONG raw = 0U;
     UCHAR pos = op3_tristate_slider_read(s, &raw);
     if (raw == 0xFFFFFFFFU) {
         s->read_errors++;
         if (s->read_errors == 4U) OP3_SLIDER_LOG_DWORD(L"SliderReadErr", s->read_errors);
-        return;
+        s->pending_count=0U; s->pending_pos=0U;
+        return 0U;
     }
     if (raw != s->last_raw && s->raw_logs < OP3_SLIDER_MAX_RAW_LOGS) {
         s->last_raw = raw;
         s->raw_logs++;
         OP3_SLIDER_LOG_DWORD(L"SliderRaw", raw);
     }
-    if (pos == OP3_SLIDER_POS_UNKNOWN) return;    /* mid-slide / invalid encoding: ignore */
+    if (pos < 1U || pos > 3U) { s->pending_count=0U; s->pending_pos=0U; return 0U; }
 
     if (pos == s->pending_pos) {
         if (s->pending_count < 255U) s->pending_count++;
@@ -390,8 +391,8 @@ static __attribute__((noinline)) void op3_tristate_slider_tick(OP3_TRISTATE_SLID
         s->pending_pos = pos;
         s->pending_count = 1U;
     }
-    if (s->pending_count < OP3_SLIDER_DEBOUNCE_SAMPLES) return;
-    if (s->committed && pos == s->stable_pos) return;
+    if (s->pending_count < OP3_SLIDER_DEBOUNCE_SAMPLES) return 0U;
+    if (s->committed && pos == s->stable_pos) return pos;
 
     if (!s->committed) {
         s->committed = 1U;
@@ -402,6 +403,7 @@ static __attribute__((noinline)) void op3_tristate_slider_tick(OP3_TRISTATE_SLID
     }
     s->stable_pos = pos;
     OP3_SLIDER_LOG_DWORD(L"SliderPos", (ULONG)pos);
+    return pos;
 }
 
 #endif /* OP3_TRISTATE_SLIDER_PMI_INC_C */

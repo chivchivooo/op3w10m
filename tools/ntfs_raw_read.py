@@ -46,7 +46,7 @@ def attrs(rec):
 def runlist(a):
     off = struct.unpack_from('<H', a, 0x20)[0]
     runs, lcn = [], 0
-    while a[off]:
+    while off < len(a) and a[off]:      # a full last slot has no terminator
         h = a[off]
         ls, os_ = h & 0xF, h >> 4
         length = int.from_bytes(a[off + 1:off + 1 + ls], 'little')

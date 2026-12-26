@@ -45,7 +45,8 @@ static int test_struct_layouts(void) {
     CHECK(sizeof(OP3F_WINBIO_SET_INDICATOR) == 0x0CU);
     CHECK(sizeof(OP3F_WINBIO_SUPPORTED_ALGORITHMS) == 0x10U);
     CHECK(sizeof(OP3F_WINBIO_CAPTURE_PARAMETERS) == 0x20U);
-    CHECK(sizeof(OP3F_WINBIO_CAPTURE_DATA) == 0x24U);
+    CHECK(sizeof(OP3F_WINBIO_BIR) == 0x20U);
+    CHECK(sizeof(OP3F_WINBIO_CAPTURE_DATA) == 0x44U);
     CHECK(sizeof(OP3F_DB_META_HEADER) == 0x30U);
     CHECK(sizeof(OP3F_TR_EXECUTE_IN) == 0x30U);
     CHECK(sizeof(OP3F_TR_EXECUTE_OUT) == 0x10U);
@@ -124,7 +125,8 @@ static int test_wbdi_payloads(void) {
 
     OP3F_WINBIO_CAPTURE_DATA cd;
     op3f_fill_capture_data(&cd, OP3F_S_OK, OP3F_WINBIO_SENSOR_ACCEPT, 0U);
-    CHECK(cd.PayloadSize == 0x24U && cd.WinBioHresult == OP3F_S_OK && cd.SensorStatus == 1U && cd.RejectDetail == 0U);
+    CHECK(cd.PayloadSize == 0x44U && cd.WinBioHresult == OP3F_S_OK && cd.SensorStatus == 1U && cd.RejectDetail == 0U);
+    CHECK(cd.CaptureDataSize == 0x2CU && cd.Bir.VendorDataBlock.Size == 0x0CU && cd.Bir.VendorDataBlock.Offset == 0x20U);
     g_pass++;
     return 0;
 }
@@ -311,13 +313,18 @@ static OP3F_NTSTATUS mock_ta_exec(
         }
         break;
     case OP3F_TA_CMD_ENROL:
+        /* Real op3_fpctzapp.mbn!0x4546 checks req[1] > 0x23 (sizeof(fpc_enroll_data_t) = 0x24)! */
         if (!ta->enrol_active) {
-            resp[11] = 1U;
+            resp[11] = 9U;
+        } else if (req[1] < OP3F_TA_ENROL_DATA_BYTES) {
+            ta->enrol_active = 0U;
+            resp[11] = 0x0BU;
         } else {
             OP3F_ULONG k = ta->enrol_step_idx;
             if (k >= 8U) k = 7U;
             resp[1] = ta->enrol_script_progress[k];
             resp[3] = ta->enrol_script_res[k];
+            resp[10] = req[1];
             resp[11] = 0U;
             ta->enrol_step_idx++;
         }
@@ -530,8 +537,8 @@ static int test_hp_enroll_and_chunked_db(void) {
     ta.active_set_id = 0xFFFFFFFFU;
     /* Force > 64 KiB DB blob so BOTH (4,0x0C)/(4,0x0B) AND (10,0x04)/(10,0x03) exercise 2+ chunks! */
     ta.db_pad_bytes = 0x12000U;
-    ta.enrol_script_progress[0] = 0U;   ta.enrol_script_res[0] = 4U; ta.enrol_script_rem[0] = 5U; /* bad capture */
-    ta.enrol_script_progress[1] = 20U;  ta.enrol_script_res[1] = 5U; ta.enrol_script_rem[1] = 4U; /* same area */
+    ta.enrol_script_progress[0] = 0U;   ta.enrol_script_res[0] = 3U; ta.enrol_script_rem[0] = 5U; /* low quality -> non-fatal hp_st=4 */
+    ta.enrol_script_progress[1] = 20U;  ta.enrol_script_res[1] = 4U; ta.enrol_script_rem[1] = 4U; /* low coverage -> non-fatal hp_st=4 */
     ta.enrol_script_progress[2] = 60U;  ta.enrol_script_res[2] = 0U; ta.enrol_script_rem[2] = 2U; /* progress */
     ta.enrol_script_progress[3] = 100U; ta.enrol_script_res[3] = 0U; ta.enrol_script_rem[3] = 0U; /* complete! */
 
@@ -553,11 +560,11 @@ static int test_hp_enroll_and_chunked_db(void) {
     CHECK(call_bridge_aliased(&s, &ta, io, 0x38U, 0x38U, &ret) == OP3F_STATUS_SUCCESS);
     CHECK(op3f_rd_le32(io, 8U) == 4U && op3f_rd_le32(io, 0x0CU) == 5U);
 
-    /* (1, 1) Step 1: same area -> hp_st == 5 */
+    /* (1, 1) Step 1: low coverage -> non-fatal hp_st == 4 */
     memset(io, 0, 0x38U);
     op3f_wr_le32(io, 0U, 1U); op3f_wr_le32(io, 4U, 1U);
     CHECK(call_bridge_aliased(&s, &ta, io, 0x38U, 0x38U, &ret) == OP3F_STATUS_SUCCESS);
-    CHECK(op3f_rd_le32(io, 8U) == 5U && op3f_rd_le32(io, 0x0CU) == 4U);
+    CHECK(op3f_rd_le32(io, 8U) == 4U && op3f_rd_le32(io, 0x0CU) == 4U);
 
     /* (1, 1) Step 2: good progress -> hp_st == 1 */
     memset(io, 0, 0x38U);
@@ -783,7 +790,7 @@ static int test_hp_winhello_keys_and_hmac(void) {
     op3f_wr_le32(io, 0x14U, 0x2CU); op3f_wr_le32(io, 0x18U, 32U);
     memcpy(io + 0x2CU, secret_key, 32U);
     CHECK(call_bridge_aliased(&s, &ta, io, 0x2CU + 32U, 0x2CU + 32U, &ret) == OP3F_STATUS_SUCCESS);
-    CHECK((OP3F_LONG)op3f_rd_le32(io, 8U) > 0 && op3f_rd_le32(io, 0x10U) == 32U);
+    CHECK(op3f_rd_le32(io, 8U) == 32U && op3f_rd_le32(io, 0x10U) == 32U);
 
     /* (10, 0x00) Real CreateKey with METHOD_BUFFERED in-place aliasing */
     memset(io, 0, sizeof(io));
@@ -879,6 +886,182 @@ static int test_hp_bounds_and_errors(void) {
     return 0;
 }
 
+static int test_hp_enrol_milestone_pacing(void) {
+    /* Prove 20-touch OP3 56x192 enrollment emits AT MOST 6 WINBIO_I_MORE_DATA steps (budget=6)
+     * before returning hp_st=0 (S_OK) at 100%, so WinBioDataModel 0x800704D3 is impossible! */
+    OP3F_STAGE2_STATE s;
+    op3f_stage2_init(&s);
+    MOCK_OP3_TA ta;
+    memset(&ta, 0, sizeof(ta));
+    OP3F_UCHAR io[0x38];
+    OP3F_ULONG ret = 0U;
+
+    /* Begin enrollment */
+    memset(io, 0, sizeof(io));
+    op3f_wr_le32(io, 0U, 1U); op3f_wr_le32(io, 4U, 0U);
+    CHECK(call_bridge_aliased(&s, &ta, io, 0x38U, 0x38U, &ret) == OP3F_STATUS_SUCCESS);
+    CHECK(s.EnrollActive == 1U && s.EnrollUiStep == 0U && s.CachedEnrolValid == 0U);
+
+    /* Simulate 20 accepted touches incrementing progress 5, 10, ..., 100% + 2 bad captures */
+    OP3F_ULONG more_data_emitted = 0U;
+    OP3F_ULONG complete_emitted = 0U;
+    OP3F_ULONG bad_emitted = 0U;
+    for (OP3F_ULONG t = 1U; t <= 20U; ++t) {
+        OP3F_ULONG prog = t * 5U;
+        OP3F_LONG hp_st = (prog >= 100U) ? 0 : 1;
+        OP3F_ULONG emit_rem = 0U;
+        if (op3f_s2_should_emit_enrol_step(&s, hp_st, prog, &emit_rem)) {
+            s.CachedEnrolValid = 1U;
+            s.CachedEnrolHpSt  = hp_st;
+            s.CachedEnrolRem   = emit_rem;
+            memset(io, 0, sizeof(io));
+            op3f_wr_le32(io, 0U, 1U); op3f_wr_le32(io, 4U, 1U);
+            CHECK(call_bridge_aliased(&s, &ta, io, 0x38U, 0x38U, &ret) == OP3F_STATUS_SUCCESS);
+            CHECK(s.CachedEnrolValid == 0U);
+            OP3F_LONG got_st = (OP3F_LONG)op3f_rd_le32(io, 8U);
+            if (got_st == 1) more_data_emitted++;
+            else if (got_st == 0) complete_emitted++;
+        }
+        /* Inject 3 consecutive bad captures (hp_st=4) after touch 7:
+         * 1st & 2nd quietly absorbed, 3rd emitted and MUST NOT consume EnrollUiStep! */
+        if (t == 7U) {
+            OP3F_UCHAR prev_step = s.EnrollUiStep;
+            CHECK(op3f_s2_should_emit_enrol_step(&s, 4, prog, &emit_rem) == 0U);
+            CHECK(s.EnrolBadStreak == 1U);
+            CHECK(op3f_s2_should_emit_enrol_step(&s, 4, prog, &emit_rem) == 0U);
+            CHECK(s.EnrolBadStreak == 2U);
+            CHECK(op3f_s2_should_emit_enrol_step(&s, 4, prog, &emit_rem) == 1U);
+            CHECK(s.EnrolBadStreak == 3U);
+            s.CachedEnrolValid = 1U;
+            s.CachedEnrolHpSt  = 4;
+            s.CachedEnrolRem   = emit_rem;
+            memset(io, 0, sizeof(io));
+            op3f_wr_le32(io, 0U, 1U); op3f_wr_le32(io, 4U, 1U);
+            CHECK(call_bridge_aliased(&s, &ta, io, 0x38U, 0x38U, &ret) == OP3F_STATUS_SUCCESS);
+            CHECK(op3f_rd_le32(io, 8U) == 4U && s.EnrollUiStep == prev_step);
+            bad_emitted++;
+        }
+    }
+    CHECK(more_data_emitted == 6U);
+    CHECK(complete_emitted == 1U);
+    CHECK(bad_emitted == 1U);
+    CHECK(s.EnrollUiStep == 6U);
+
+    /* Verify enrol_res=1 (num_images>=20) -> hp_st=0 (COMPLETE), enrol_res=2 (10 rejects) -> hp_st=-1 */
+    ta.enrol_step_idx = 0U;
+    ta.enrol_script_progress[0] = 95U; ta.enrol_script_res[0] = 1U; ta.enrol_script_rem[0] = 0U;
+    ta.enrol_script_progress[1] = 50U; ta.enrol_script_res[1] = 2U; ta.enrol_script_rem[1] = 5U;
+    OP3F_ULONG p0 = 0U, r0 = 0U, rem0 = 99U; OP3F_LONG st0 = -9;
+    op3f_s2_exec_ta_enrol_step(&s, &k_mock_ops, &ta, &p0, &r0, &st0, &rem0);
+    CHECK(st0 == 0 && rem0 == 0U);
+    op3f_s2_exec_ta_enrol_step(&s, &k_mock_ops, &ta, &p0, &r0, &st0, &rem0);
+    CHECK(st0 == -1);
+
+    op3f_stage2_cleanup(&s, &k_mock_ops, &ta);
+    g_pass++;
+    return 0;
+}
+
+/* ---- Suite 11: Quiet Dirty-Sensor Retry During Enrollment (hp_st==4 & cmd 0x1B) ---- */
+static int test_hp_enrol_quiet_bad_retry(void) {
+    OP3F_STAGE2_STATE s;
+    op3f_stage2_init(&s);
+    MOCK_OP3_TA ta;
+    memset(&ta, 0, sizeof(ta));
+    OP3F_UCHAR io[0x38];
+    OP3F_ULONG ret = 0U;
+    OP3F_ULONG emit_rem = 0U;
+
+    /* Outside enrollment (Identify): cmd 0x1B bad capture emits immediately (never absorbed) */
+    CHECK(s.EnrollActive == 0U);
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 1U);
+    CHECK(s.EnrolBadStreak == 0U && s.EnrolBadAbsorbed == 0U);
+
+    /* Begin enrollment -> EnrollActive == 1, EnrolBadStreak == 0 */
+    memset(io, 0, sizeof(io));
+    op3f_wr_le32(io, 0U, 1U); op3f_wr_le32(io, 4U, 0U);
+    CHECK(call_bridge_aliased(&s, &ta, io, 0x38U, 0x38U, &ret) == OP3F_STATUS_SUCCESS);
+    CHECK(s.EnrollActive == 1U && s.EnrolBadStreak == 0U);
+
+    /* 1. hp_st==4 path: 1st & 2nd bad absorbed, 3rd emitted */
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 4, 0U, &emit_rem) == 0U);
+    CHECK(s.EnrolBadStreak == 1U && s.EnrolBadAbsorbed == 1U);
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 4, 0U, &emit_rem) == 0U);
+    CHECK(s.EnrolBadStreak == 2U && s.EnrolBadAbsorbed == 2U);
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 4, 0U, &emit_rem) == 1U);
+    CHECK(s.EnrolBadStreak == 3U && emit_rem == 6U);
+
+    /* 2. Accepted sub-touch (hp_st==1, even below first 15% milestone) resets streak to 0! */
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 1, 8U, &emit_rem) == 0U);
+    CHECK(s.EnrolBadStreak == 0U);
+
+    /* Next 2 bads (via cmd 0x1B path) are absorbed again, 3rd emits POOR_QUALITY! */
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 0U);
+    CHECK(s.EnrolBadStreak == 1U && s.EnrolBadAbsorbed == 3U);
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 0U);
+    CHECK(s.EnrolBadStreak == 2U && s.EnrolBadAbsorbed == 4U);
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 1U);
+    CHECK(s.EnrolBadStreak == 3U);
+
+    /* 3. Good sub-touch crossing milestone resets streak; test mixed cmd 0x1B + cmd 0x04 bads */
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 1, 15U, &emit_rem) == 1U);
+    CHECK(s.EnrolBadStreak == 0U && emit_rem == 6U);
+    s.EnrollUiStep = 1U;
+
+    /* Bad #1 via cmd 0x1B (absorbed), Bad #2 via hp_st==4 (absorbed), Bad #3 via cmd 0x1B (emitted) */
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 0U);
+    CHECK(s.EnrolBadStreak == 1U);
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 4, 15U, &emit_rem) == 0U);
+    CHECK(s.EnrolBadStreak == 2U);
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 1U);
+    CHECK(s.EnrolBadStreak == 3U);
+
+    /* Reset via good sub-touch, then test reverse mix: #1 hp_st==4, #2 cmd 0x1B, #3 hp_st==4 */
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 1, 20U, &emit_rem) == 0U);
+    CHECK(s.EnrolBadStreak == 0U);
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 4, 20U, &emit_rem) == 0U);
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 0U);
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 4, 20U, &emit_rem) == 1U);
+    CHECK(s.EnrolBadStreak == 3U && emit_rem == 5U);
+
+    /* 4. TA 10-rejection lockout (enrol_res==2 -> hp_st==-1) is STILL immediate even at streak=1! */
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 1, 25U, &emit_rem) == 0U);
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 4, 25U, &emit_rem) == 0U);
+    CHECK(s.EnrolBadStreak == 1U);
+    ta.enrol_step_idx = 0U;
+    ta.enrol_script_progress[0] = 25U; ta.enrol_script_res[0] = 2U; ta.enrol_script_rem[0] = 5U;
+    OP3F_ULONG p0 = 0U, r0 = 0U, rem0 = 99U; OP3F_LONG st0 = 0;
+    op3f_s2_exec_ta_enrol_step(&s, &k_mock_ops, &ta, &p0, &r0, &st0, &rem0);
+    CHECK(st0 == -1);
+    CHECK(op3f_s2_should_emit_enrol_step(&s, st0, p0, &emit_rem) == 1U);
+
+    /* 5. 100% completion (hp_st==0) is STILL immediate even at streak=2 and resets streak to 0! */
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 0U);
+    CHECK(s.EnrolBadStreak == 2U);
+    CHECK(op3f_s2_should_emit_enrol_step(&s, 0, 100U, &emit_rem) == 1U);
+    CHECK(emit_rem == 0U && s.EnrolBadStreak == 0U);
+
+    /* 6. END_ENROL and BEGIN_ENROL both reset EnrolBadStreak to 0 */
+    CHECK(op3f_s2_on_enrol_capture_bad(&s) == 0U);
+    CHECK(s.EnrolBadStreak == 1U);
+    memset(io, 0, sizeof(io));
+    op3f_wr_le32(io, 0U, 1U); op3f_wr_le32(io, 4U, 2U); /* END_ENROL */
+    CHECK(call_bridge_aliased(&s, &ta, io, 0x38U, 0x38U, &ret) == OP3F_STATUS_SUCCESS);
+    CHECK(s.EnrollActive == 0U && s.EnrolBadStreak == 0U);
+
+    /* Re-begin enrollment with dirty leftover streak manually seeded -> BEGIN_ENROL clears it */
+    s.EnrolBadStreak = 2U;
+    memset(io, 0, sizeof(io));
+    op3f_wr_le32(io, 0U, 1U); op3f_wr_le32(io, 4U, 0U); /* BEGIN_ENROL */
+    CHECK(call_bridge_aliased(&s, &ta, io, 0x38U, 0x38U, &ret) == OP3F_STATUS_SUCCESS);
+    CHECK(s.EnrollActive == 1U && s.EnrolBadStreak == 0U);
+
+    op3f_stage2_cleanup(&s, &k_mock_ops, &ta);
+    CHECK(ta.live_allocs == 0);
+    g_pass++;
+    return 0;
+}
+
 int main(void) {
     if (test_struct_layouts()) return 1;
     if (test_wbdi_payloads()) return 1;
@@ -888,6 +1071,8 @@ int main(void) {
     if (test_hp_enroll_and_chunked_db()) return 1;
     if (test_hp_winhello_keys_and_hmac()) return 1;
     if (test_hp_bounds_and_errors()) return 1;
-    printf("ALL %d/9 OP3FPCWBDI STAGE-1+2 UNIT TEST SUITES PASSED\n", g_pass);
+    if (test_hp_enrol_milestone_pacing()) return 1;
+    if (test_hp_enrol_quiet_bad_retry()) return 1;
+    printf("ALL %d/11 OP3FPCWBDI STAGE-1+2 UNIT TEST SUITES PASSED\n", g_pass);
     return 0;
 }

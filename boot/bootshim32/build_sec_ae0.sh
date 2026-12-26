@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 root="$(cd ../.. && pwd)"
-dtb_bytes=$(stat -c %s "$root/dtb/stock-dtb-section.bin")
+dtb_bytes=$(stat -L -c %s "$root/dtb/stock-dtb-section.bin")
 checkpoint=${1:-ae0}
 marker_flags=()
 console_flags=(-DCON_CLEAN_FB)

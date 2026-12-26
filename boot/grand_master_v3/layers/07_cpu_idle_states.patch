@@ -1,0 +1,156 @@
+PEP0.NIDL: CPU and cluster idle states with the PSCI parameters that the OnePlus 3 firmware accepts.
+M3 is made unreachable, because it resets the phone.
+
+--- a/native/bootshim32/op3_qc_pep_scopes.asli
++++ b/native/bootshim32/op3_qc_pep_scopes.asli
+@@ -2526,10 +2526,10 @@
+                         "C4", 
+                         0x1130, 
+                         0x88B8, 
++                        0x01, 
+                         Zero, 
+                         Zero, 
+-                        Zero, 
+-                        0x04
++                        0x40000004
+                     }, 
+ 
+                     Package (0x08)
+@@ -2538,10 +2538,10 @@
+                         "C4_NI", 
+                         0x1130, 
+                         0x88B8, 
+-                        0x10, 
++                        0x11, 
+                         0x10, 
+                         Zero, 
+-                        0x06
++                        0x40000004
+                     }
+                 }, 
+ 
+@@ -2581,10 +2581,10 @@
+                         "C4", 
+                         0x1130, 
+                         0x88B8, 
++                        0x01, 
+                         Zero, 
+                         Zero, 
+-                        Zero, 
+-                        0x04
++                        0x40000004
+                     }, 
+ 
+                     Package (0x08)
+@@ -2593,10 +2593,10 @@
+                         "C4_NI", 
+                         0x1130, 
+                         0x88B8, 
+-                        0x10, 
++                        0x11, 
+                         0x10, 
+                         Zero, 
+-                        0x06
++                        0x40000004
+                     }
+                 }, 
+ 
+@@ -2636,10 +2636,10 @@
+                         "C4", 
+                         0x1130, 
+                         0x61A8, 
++                        0x01, 
+                         Zero, 
+                         Zero, 
+-                        Zero, 
+-                        0x04
++                        0x40000004
+                     }, 
+ 
+                     Package (0x08)
+@@ -2648,10 +2648,10 @@
+                         "C4_NI", 
+                         0x1130, 
+                         0x61A8, 
+-                        0x10, 
++                        0x11, 
+                         0x10, 
+                         Zero, 
+-                        0x06
++                        0x40000004
+                     }
+                 }, 
+ 
+@@ -2691,10 +2691,10 @@
+                         "C4", 
+                         0x1130, 
+                         0x61A8, 
++                        0x01, 
+                         Zero, 
+                         Zero, 
+-                        Zero, 
+-                        0x04
++                        0x40000004
+                     }, 
+ 
+                     Package (0x08)
+@@ -2703,10 +2703,10 @@
+                         "C4_NI", 
+                         0x1130, 
+                         0x61A8, 
+-                        0x10, 
++                        0x11, 
+                         0x10, 
+                         Zero, 
+-                        0x06
++                        0x40000004
+                     }
+                 }, 
+ 
+@@ -2991,12 +2991,12 @@
+                     {
+                         "MODE", 
+                         "M3", 
+-                        0x57E4, 
+-                        0x00030D40, 
++                        0x0FFFFFFF, 
++                        0x0FFFFFFF, 
+                         Zero, 
+                         Zero, 
+                         Zero, 
+-                        0x7400, 
++                        0x3400, 
+                         Package (0x02)
+                         {
+                             "DEPENDENCY_CONTAINER", 
+@@ -3026,12 +3026,12 @@
+                     {
+                         "MODE", 
+                         "M3+RPM", 
+-                        0x8F5C, 
++                        0x0001ADB0, 
+                         0x00030D40, 
+                         Zero, 
+                         Zero, 
+                         Zero, 
+-                        0x5400, 
++                        0x3400, 
+                         Package (0x02)
+                         {
+                             "DEPENDENCY_CONTAINER", 
+@@ -3068,12 +3068,12 @@
+                     {
+                         "MODE", 
+                         "xo", 
+-                        0x8F5C, 
+-                        0x00030D40, 
++                        0x0001ADB0, 
++                        0x000493E0, 
+                         0x20, 
+                         Zero, 
+                         0x10, 
+-                        0xFFFFE000, 
++                        Zero, 
+                         Package (0x02)
+                         {
+                             "DEPENDENCY_CONTAINER", 

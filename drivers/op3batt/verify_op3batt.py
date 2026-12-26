@@ -263,10 +263,10 @@ def main():
     va, vsz, rptr, rsz = text_sec
     tmp_elf = BASE / "_tmp_verify_text.elf"
     tmp_elf.write_bytes(make_elf32_arm(data[rptr:rptr + vsz], pe["img_base"] + va))
-    wsl_elf = "/tmp/_tmp_verify_op3batt_text.elf"
+    wsl_elf = tmp_elf.name  # WSL starts in BASE
     res = subprocess.run(
         ["wsl", "-d", "archlinux", "--", "llvm-objdump", "-d", "--triple=thumbv7-unknown-none-eabi", wsl_elf],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, check=True, cwd=BASE,
     )
     tmp_elf.unlink(missing_ok=True)
     disasm = res.stdout
@@ -296,12 +296,13 @@ def main():
         (0x075BA000, "BLSP2 QUP6 Touch"),
         (0x075B6000, "BLSP2 QUP2 Keys"),
         (0x07577000, "BLSP1 QUP3 TFA9890"),
+        (0x0101B000, "TLMM GPIO 11/12 (12 belongs to NFC)"),
     ]:
         assert bad_c not in synth_consts, f"FORBIDDEN movw+movt constant 0x{bad_c:08x} ({desc})!"
     for req_c, desc in [
         (0x0757A000, "BLSP1 QUP6 (BQ27541 I2C)"),
         (0x0400F000, "SPMI CORE RO"),
-        (0x0101B000, "TLMM GPIO 27/28"),
+        (0x0102B000, "TLMM GPIO 27/28"),
     ]:
         assert req_c in synth_consts, f"Expected MMIO base 0x{req_c:08x} ({desc}) missing from .text!"
     obs_hits = re.findall(r"#0x4c00000\b", disasm)

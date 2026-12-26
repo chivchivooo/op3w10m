@@ -21,6 +21,12 @@ The OnePlus 3 ships with a 64-bit Android Little Kernel (`aboot`), while Windows
 
 ## 2. Critical Platform Invariants (DO NOT BREAK)
 
+### 2.0 Boot image v3, `qcpep` and standby belong together
+- `boot/grand_master_v3`, `patchers/qcpep_op3`, `stage_standby_hive.py` and `op3touch.sys` were made and tested as one set. Sections 1 and 2.3 describe v2. In v3 there is no reset guard on CPU3, so Windows uses all four cores.
+- `DisableCCI` must stay `5`. Any other value that allows M4M M3 resets the phone in standby.
+- `DisableVddMin` must stay `1`. With `0` the phone hangs in standby and only a forced reset helps.
+- Service `qcpep` must have `Start = 3`. With `0` the Windows loader checks the signature and stops with `0xC0000428`.
+
 ### 2.1 `QcTree8996` CPU0 SMC Affinity (`patchers/qctree_cpu0_fix/patch_qctree_cpu0.py`)
 - **Symptom solved:** Intermittent BugCheck `0x101` (`CLOCK_WATCHDOG_TIMEOUT`) caused by TrustZone `SMC` calls issued from non-CPU0 Kryo cores under OP3's QSEE firmware.
 - **Fix:** Injects position-independent Thumb-2 wrappers (`smc0_cpu0` @ `0x401050`, `smc1_cpu0` @ `0x4010B0`) into zeroed `TREE_SMC` section slack, wrapping all 3 `BL` call sites (`0x40A600`, `0x40A96E`, `0x40ABA6`) with `KeGetCurrentIrql() < DISPATCH_LEVEL` → `KeSetSystemAffinityThreadEx(1)` → `orig_smc` → `KeRevertToUserAffinityThreadEx(prev)`. Also redirects `TZAPPS` GPT TypeGUID (`0x0E37C`) to Microsoft Basic Data so `EFIESP:\tzapps\fpctzapp.mbn` resolves.
@@ -54,15 +60,21 @@ The OnePlus 3 ships with a 64-bit Android Little Kernel (`aboot`), while Windows
 - `op3batt.sys` v3 implements a clean-room WDM Battery Miniclass (`battc.sys`) reading OnePlus 3's TI `BQ27541` fuel gauge + read-only `PMI8994` observer and driving the top-left two-tier GREEN/RED RGB LED.
 - **Dash Charge (5V/4A) is intentionally kept OFF** for hardware thermal and battery safety.
 
+### 2.9 Offline NTFS Editing Invariants (Hives, WOF, SRD, ACDB, PIN ACL)
+- **Strict in-place registry hive overwrite (`sda16` `MainOS`):** Never `mv`, `rm`, or unlink `Windows/System32/config/SYSTEM` or `SOFTWARE`. Pull `SYSTEM`, `SYSTEM.LOG1`, `SYSTEM.LOG2` (and `SOFTWARE*`), replay dirty logs with `tools/hive_replay.py`, apply zero-growth edits (`new_size == orig_size`), and write strictly in-place (`cat /tmp/SYSTEM.new > /mnt/m/Windows/System32/config/SYSTEM`, `: > .../SYSTEM.LOG1`, `: > .../SYSTEM.LOG2`, `sync`) to preserve NTFS MFT inodes and `SYSTEM+Administrators` Security Descriptors. Always verify via a fresh read-only unmount + remount (`umount` then `mount.ntfs -o ro`, never `-o remount`).
+- **`StateRepository-Machine.srd` (`sda19` `Data`) & post-debloat rollback:** Preserve `journal_mode=wal` and the original NTFS inode via strict in-place `cat new > StateRepository-Machine.srd`, `: > StateRepository-Machine.srd-wal`, and `rm -f StateRepository-Machine.srd-shm`. Never restore a pre-debloat `SOFTWARE` hive or `StateRepository-Machine.srd` after running live `PackageManager` HP app removal; always delta-patch the freshest post-debloat hives.
+- **WOF reparse symlinks (`0x80000017`) & ACDB placement (`sda16`):** Retail FFU files on `MainOS` are often WOF-compressed reparse files (`0x80000017`) that appear as dangling symlinks to TWRP `ntfs-3g`. Never `cp` over or `sha256sum` a WOF symlink directly: test `[ -e "$f" ] || [ -L "$f" ]`, move the stock WOF file aside with `mv "$f" "$f.bak_stock"`, copy your replacement to `"$f.tmp"`, verify its SHA-256, `mv -f "$f.tmp" "$f"`, `sync`, and re-verify on a fresh read-only mount. Audio calibration files (`Codec_cal_8996.acdb`, `Handset_cal_8996.acdb`, `Speaker_cal_8996.acdb`, `Headset_cal_8996.acdb`) belong in `Windows\System32\` (not `Windows\System32\Drivers\`).
+- **PIN / Windows Hello `SystemCertificates/My` ACL (`sda19` `Data`):** If `Users/DefApps/APPDATA/ROAMING/MICROSOFT/SystemCertificates/My` carries a broken NTFS ACL after initial provisioning, Sign-in Options PIN setup fails. Moving that empty directory aside from TWRP lets Windows recreate it with clean inheritable ACLs on next boot.
+
 ---
 
 ## 3. Clean-Room Drivers Summary
 
 | Driver | Source Directory | Size | Verified Release SHA-256 | Role |
 | --- | --- | ---: | --- | --- |
-| `op3touch.sys` | `drivers/op3touch/` | 40,960 B | `a1ddbc56b216a190a39cab3d8a18c35d4e45d5eb492965fab55d1d4e210945e6` | 10-slot `S3718AR` touch (`4319×7679`, `Prediction=1`), `S1302` SpbCx Back/Search, `PMI8994 MPP4` key backlight, `FPC1020` Home, edge-only Alert Slider Mute (`0x0C:0xE2`), dynamic `USBIN` VBUS |
-| `op3batt.sys` | `drivers/op3batt/` | 28,672 B | `b651a62e397f7feaccf5257c1dcf515be499c1bb6af85f4033577e097472d09d` | TI `BQ27541` fuel gauge, `PMI8994` RO Observer, top-left RGB charging LED (Dash Charge OFF) |
-| `op3fpcwbdi.sys` | `drivers/op3fpcwbdi/` | 40,960 B | `5c6d96a19f552ba28c7f2f79d1bc0086fa638176bb23cfc74703a809da0c33bf` | WBDI biometric driver (`SPDRP_EXCLUSIVE`, `ACPI\OP3F1020\0`) bridging retail WHQL `FpcSensorAdapter`/`FpcEngineAdapter` to OP3-signed `fpctzapp.mbn` |
+| `op3touch.sys` | `drivers/op3touch/` | 40,960 B | `a1ddbc56b216a190a39cab3d8a18c35d4e45d5eb492965fab55d1d4e210945e6` | 10-slot `S3718AR` touch (`4319×7679`, `Prediction=1`), `S1302` SpbCx Back/Search, `PMI8994 MPP4` key backlight, `FPC1020` Home, Alert Slider, dynamic `USBIN` VBUS. The source has moved on since the release: ringer profile instead of mute, key vibration, UFS link sleep |
+| `op3batt.sys` | `drivers/op3batt/` | 28,672 B | `b651a62e397f7feaccf5257c1dcf515be499c1bb6af85f4033577e097472d09d` | TI `BQ27541` fuel gauge, `PMI8994` RO Observer, top-left RGB charging LED (Dash Charge OFF). The source has moved on: fewer readings while the display is off |
+| `op3fpcwbdi.sys` | `drivers/op3fpcwbdi/` | 40,960 B | `5c6d96a19f552ba28c7f2f79d1bc0086fa638176bb23cfc74703a809da0c33bf` | WBDI biometric driver (`SPDRP_EXCLUSIVE`, `ACPI\OP3F1020\0`) bridging retail WHQL `FpcSensorAdapter`/`FpcEngineAdapter` to OP3-signed `fpctzapp.mbn`. The source has moved on: no polling while the display is off, better enrollment, shares the sensor with the Home button |
 
 ---
 
@@ -75,6 +87,18 @@ These SHA-256 digests identify the exact verified outputs produced by the script
 | `op3_w10m_grand_master_v2_unguarded.img` | `boot/grand_master_v2/build_grand_master_v2.sh` | 10,043,392 | `0e33c3bacafae6b7f33b97f69bcf00a2c1f119bb8a499057e9b809af2bfd40d0` |
 | `trial_grand_master_v2_292s.img` | `boot/grand_master_v2/build_grand_master_v2.sh` | 10,043,392 | `b13f7ae193316512a46dc5907da37981cfa445325995fc44ed297e103ee850f3` |
 | `dsdt_grand_master_v2.aml` | `boot/grand_master_v2/build_grand_master_v2.sh` | 184,383 | `da3029a6f3d2c89efd254a6ad06fe22337b45b2abf467055debeb4dd10e13c40` |
+| `op3_w10m_grand_master_v3.img` | `boot/grand_master_v3/build_grand_master_v3.sh` | 10,027,008 | `4d142f92ee46a6731923a569169a6b7c474895539385b086ea6c7b7c6786b489` |
+| `dsdt_grand_master_v3.aml` | `boot/grand_master_v3/build_grand_master_v3.sh` | 184,533 | `b38ec97c6185c81370241d0d6f5390630b1cf327fb7e349b5d91421453cd4822` |
+| `qcpep8996.sys` | `patchers/qcpep_op3/patch_qcpep.py` | 1,429,608 | `d1d3a4dfb02e20fb86fe1182479f901faf5caec2d561f31cd388cc1cff2b2034` |
+| `qcpmic8996.sys` (flash LED) | `patchers/pmi8996_flash/patch_qcpmic_flash.py` | 242,792 | `d818817a5b3bfcd704e213e61ad2e345952131dd52f69a0ed6ecd7a970dee05c` |
+| `qccamflash8996.sys` | `patchers/pmi8996_flash/patch_qccamflash.py` | 55,296 | `2023fe60878711d77a341e36fdc303c9a7393298454311287a3d2effd331322c` |
+| `qcdxkm8996.sys` | `patchers/gpu_venus_sleep/patch_qcdxkm.py` | 1,990,656 | `52f35dd23b8d3fece4673c65e66ee6f379340906022af67aba161976bb824d65` |
+| `ufxsynopsys.sys` | `patchers/usb_vbus/patch_ufxsynopsys.py` | 110,592 | `a1489b5ba5e81c705161cd2d3982aeb77e1dfc70b5aa6ac78c709651ad04f5df` |
+| `qcipcrouter8996.sys` | `patchers/proximity/patch_qcipcrouter.py` | 46,080 | `9691accaa6b39bc6b7215a8f70b671dba0dc5f1347de0178dcf8a599df259b4f` |
+| Rear camera, step 2 | `patchers/camera/patch_imx298_color_af.py` | 1,721,344 | `cc989b22fed47eb249dcd35404d99a280d820b802fedace1a2dcbeb09223cca2` |
+| Front camera, step 2 | `patchers/camera/patch_imx179_id_mask.py` | 1,389,568 | `817c8b212f4853c13abcdc70726d0d3227f31c2040ec06729dc8de6a634c712f` |
+| Front camera, step 3 | `patchers/camera/patch_imx179_phy_select.py` | 1,389,568 | `bdbe1c6b17901a584b9f5d58ee9b18c8db8342155cdd7a5a05879b4463899045` |
+| `qccamplatform8996.sys` | `patchers/camera/patch_cci_clock_stretch.py` | 86,528 | `51a3f9282016e2be663e4aacc141d7fabe5a6bda01efd0c78f69ff76b5434742` |
 | `QcTree8996.bypass4_cpu0.sys` | `patchers/qctree_cpu0_fix/patch_qctree_cpu0.py` | 81,512 | `05dc87e78f7ad71ce48a41e092bb4ebe41dc44e3c39980ee849925e6a05ed839` |
 | `qcpmic8996.pmi8994_sid2.sys` | `patchers/qcpmic_sid2_fix/patch_qcpmic_sid2.py` | 242,792 | `bd54f0b24aaa60086337a3a6c6759bb99d126ae62ba5216add6e55eaa51f0a65` |
 | `qccamrearsensor_imx298_op3.sys` | `patchers/camera/patch_ov16860_to_imx298.py` | 1,721,344 | `fb5ba876b34ec2254104453ac2355d830d955b85f84954e6ebf0577987f90e54` |

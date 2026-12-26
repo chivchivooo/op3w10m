@@ -26,7 +26,7 @@
 #
 # Required user-supplied proprietary files under $PROPRIETARY_DIR (NOT in git):
 #   $PROPRIETARY_DIR/elite-x3-uefi-nopatch.fd   (HP Elite x3 32-bit UEFI FD, 0x180000 B)
-#   $PROPRIETARY_DIR/mcfg.acp                   (HP Elite x3 PLAT/ACPI/mcfg.acp)
+#   $PROPRIETARY_DIR/{mcfg,facp,facs,madt,gtdt,csrt}.acp   (HP Elite x3 PLAT/ACPI)
 #   $PROPRIETARY_DIR/stock-dtb-section.bin      (OnePlus 3 stock appended DTB section)
 #   $PROPRIETARY_DIR/stock-ramdisk.gz           (OnePlus 3 stock boot ramdisk)
 #   $PROPRIETARY_DIR/aboot.img                  (OnePlus 3 stock aboot partition dump)
@@ -49,7 +49,7 @@ OP3_TSENS_THERMAL="${OP3_TSENS_THERMAL:-0}"
 WORK="/tmp/op3-grand-master-v2-build.$$"
 trap 'rm -rf "$WORK"' EXIT
 
-for req in elite-x3-uefi-nopatch.fd mcfg.acp stock-dtb-section.bin stock-ramdisk.gz aboot.img; do
+for req in elite-x3-uefi-nopatch.fd mcfg.acp facp.acp facs.acp madt.acp gtdt.acp csrt.acp stock-dtb-section.bin stock-ramdisk.gz aboot.img; do
     if [[ ! -f "$PROPRIETARY_DIR/$req" ]]; then
         echo "ERROR: Missing user-supplied proprietary file: $PROPRIETARY_DIR/$req" >&2
         echo "Set PROPRIETARY_DIR to a directory containing your own extracted HP Elite x3 / OP3 files." >&2
@@ -96,7 +96,9 @@ mkdir -p "$WORK/native/bootshim32" "$WORK/native/out" \
 ln -s "$PROPRIETARY_DIR/stock-dtb-section.bin"    "$WORK/dtb/stock-dtb-section.bin"
 ln -s "$PROPRIETARY_DIR/stock-ramdisk.gz"         "$WORK/dtb/stock-ramdisk.gz"
 ln -s "$PROPRIETARY_DIR/aboot.img"                "$WORK/backup/aboot.img"
-ln -s "$PROPRIETARY_DIR/mcfg.acp"                 "$WORK/w10m/ffu-extract/PLAT/ACPI/mcfg.acp"
+for t in mcfg facp facs madt gtdt csrt; do
+    ln -s "$PROPRIETARY_DIR/$t.acp" "$WORK/w10m/ffu-extract/PLAT/ACPI/$t.acp"
+done
 ln -s "$PROPRIETARY_DIR/elite-x3-uefi-nopatch.fd" "$WORK/native/out/elite-x3-uefi-nopatch.fd"
 ln -s "$REPO_ROOT/boot/vec32"                     "$WORK/native/vec32"
 

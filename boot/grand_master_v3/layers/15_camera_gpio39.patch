@@ -1,0 +1,107 @@
+Rear camera: GPIO 39 powers the focus and OIS chip. Take it from the audio device and drive it from CAMS.
+
+--- a/native/bootshim32/op3_audio.asli
++++ b/native/bootshim32/op3_audio.asli
+@@ -749,12 +749,6 @@
+                                     {   // Pin list
+                                         0x0648
+                                     }
+-                                GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
+-                                    "\\_SB.GIO0", 0x00, ResourceConsumer,
+-                                    )
+-                                    {   // Pin list
+-                                        0x0027
+-                                    }
+                                 GpioIo (Exclusive, PullNone, 0x0000, 0x0000, IoRestrictionNone,
+                                     "\\_SB.GIO0", 0x00, ResourceConsumer,
+                                     )
+@@ -971,7 +965,7 @@
+ 
+                         Method (GPNF, 0, NotSerialized)
+                         {
+-                            Name (GPIO, Package (0x07)
++                            Name (GPIO, Package (0x06)
+                             {
+                                 Package (0x03)
+                                 {
+@@ -1008,17 +1002,10 @@
+                                     Zero
+                                 }, 
+ 
+-                                Package (0x03)
+-                                {
+-                                    0x06, 
+-                                    0x05, 
+-                                    One
+-                                }, 
+-
+                                 Package (0x03)
+                                 {
+                                     0x07, 
+-                                    0x06, 
++                                    0x05, 
+                                     One
+                                 }
+                             })
+--- a/native/bootshim32/op3_cam_dual_pep.asli
++++ b/native/bootshim32/op3_cam_dual_pep.asli
+@@ -30,7 +30,7 @@ Scope (\_SB.PEP0)
+                 {
+                     "DEVICE",
+                     "\\_SB.CAMS",
+-                    Package (0x16)
++                    Package (0x17)
+                     {
+                         "DSTATE",
+                         Zero,
+@@ -124,6 +124,20 @@ Scope (\_SB.PEP0)
+                             }
+                         },
+ 
++                        Package (0x02)
++                        {
++                            "TLMMGPIO",
++                            Package (0x06)
++                            {
++                                0x27,
++                                One,
++                                Zero,
++                                One,
++                                Zero,
++                                Zero
++                            }
++                        },
++
+                         Package (0x02)
+                         {
+                             "DELAY",
+@@ -298,7 +312,7 @@ Scope (\_SB.PEP0)
+                         }
+                     },
+ 
+-                    Package (0x15)
++                    Package (0x16)
+                     {
+                         "DSTATE",
+                         0x03,
+@@ -488,6 +502,20 @@ Scope (\_SB.PEP0)
+                             }
+                         },
+ 
++                        Package (0x02)
++                        {
++                            "TLMMGPIO",
++                            Package (0x06)
++                            {
++                                0x27,
++                                Zero,
++                                Zero,
++                                Zero,
++                                One,
++                                Zero
++                            }
++                        },
++
+                         Package (0x02)
+                         {
+                             "PMICVREGVOTE",

@@ -49,6 +49,7 @@ typedef void    *PVOID;
 typedef void    *HANDLE;
 
 #define STATUS_SUCCESS                  ((NTSTATUS)0x00000000L)
+#define STATUS_TIMEOUT                  ((NTSTATUS)0x00000102L)
 #define STATUS_PENDING                  ((NTSTATUS)0x00000103L)
 #define STATUS_UNSUCCESSFUL             ((NTSTATUS)0xC0000001L)
 #define STATUS_INVALID_PARAMETER        ((NTSTATUS)0xC000000DL)
@@ -231,6 +232,14 @@ static const OP3F_GUID k_guid_fpctzapp = {
     { 0x96U, 0x29U, 0xB5U, 0x01U, 0x03U, 0xB9U, 0x69U, 0xD9U }
 };
 
+/* {6FE69556-704A-47A0-8F24-C28D936FDA47} — GUID_CONSOLE_DISPLAY_STATE (0=Off, 1=On, 2=Dimmed) */
+static const OP3F_GUID k_guid_console_display_state = {
+    0x6FE69556U, 0x704AU, 0x47A0U,
+    { 0x8FU, 0x24U, 0xC2U, 0x8DU, 0x93U, 0x6FU, 0xDAU, 0x47U }
+};
+
+typedef NTSTATUS (*PPOWER_SETTING_CALLBACK)(const OP3F_GUID *, PVOID, ULONG, PVOID);
+
 /* ---- Retail ntoskrnl.exe & HAL.dll imports (100% verified against retail ntoskrnl.exe ABI!) ---- */
 __declspec(dllimport) NTSTATUS IoCreateDevice(DRIVER_OBJECT *, ULONG, UNICODE_STRING *, ULONG, ULONG, BOOLEAN, DEVICE_OBJECT **);
 __declspec(dllimport) DEVICE_OBJECT *IoAttachDeviceToDeviceStack(DEVICE_OBJECT *, DEVICE_OBJECT *);
@@ -248,8 +257,12 @@ __declspec(dllimport) void     IoReleaseCancelSpinLock(KIRQL);
 __declspec(dllimport) PVOID    ExAllocatePoolWithTag(ULONG, ULONG, ULONG);
 __declspec(dllimport) void     ExFreePoolWithTag(PVOID, ULONG);
 __declspec(dllimport) void     ExFreePool(PVOID);
+__declspec(dllimport) NTSTATUS ExCreateCallback(PVOID *, OBJECT_ATTRIBUTES *, BOOLEAN, BOOLEAN);
+__declspec(dllimport) void     ExNotifyCallback(PVOID, PVOID, PVOID);
 __declspec(dllimport) void     PoStartNextPowerIrp(IRP *);
 __declspec(dllimport) NTSTATUS PoCallDriver(DEVICE_OBJECT *, IRP *);
+__declspec(dllimport) NTSTATUS PoRegisterPowerSettingCallback(DEVICE_OBJECT *, const OP3F_GUID *, PPOWER_SETTING_CALLBACK, PVOID, PVOID *);
+__declspec(dllimport) NTSTATUS PoUnregisterPowerSettingCallback(PVOID);
 __declspec(dllimport) void     KeInitializeSpinLock(KSPIN_LOCK *);
 __declspec(dllimport) KIRQL    KeAcquireSpinLockRaiseToDpc(KSPIN_LOCK *);
 __declspec(dllimport) void     KeReleaseSpinLock(KSPIN_LOCK *, KIRQL);
@@ -257,6 +270,7 @@ __declspec(dllimport) void     KeInitializeEvent(KEVENT *, ULONG, BOOLEAN);
 __declspec(dllimport) ULONG    KeSetEvent(KEVENT *, ULONG, BOOLEAN);
 __declspec(dllimport) void     KeClearEvent(KEVENT *);
 __declspec(dllimport) NTSTATUS KeWaitForSingleObject(PVOID, ULONG, UCHAR, BOOLEAN, LONGLONG *);
+__declspec(dllimport) NTSTATUS KeWaitForMultipleObjects(ULONG, PVOID *, ULONG, ULONG, UCHAR, BOOLEAN, LONGLONG *, PVOID);
 __declspec(dllimport) ULONG    KeSetSystemAffinityThreadEx(ULONG);
 __declspec(dllimport) void     KeRevertToUserAffinityThreadEx(ULONG);
 __declspec(dllimport) NTSTATUS PsCreateSystemThread(HANDLE *, ULONG, PVOID, HANDLE, PVOID, void (*)(PVOID), PVOID);
@@ -294,8 +308,11 @@ __declspec(dllimport) NTSTATUS ZwFlushKey(HANDLE);
 #define OP3F_PROBE_DEFER_MS             3000LL /* let op3touch.sys complete initial boot setup */
 #define OP3F_TREE_RETRY_MS              1000LL
 #define OP3F_TREE_MAX_RETRIES           30U
-#define OP3F_CAPTURE_POLL_MS            30LL   /* passive cmd 0x0A poll interval */
-#define OP3F_CAPTURE_BAD_IMG_LIMIT      5U
+#define OP3F_CAPTURE_POLL_MS            25LL   /* passive cmd 0x0B/0x0A poll interval */
+#define OP3F_CAPTURE_SETTLE_MS          35LL   /* fingertip settle delay between 0x0A->5 and 0x1B */
+#define OP3F_CAPTURE_RETRY_MS           40LL   /* short retry delay before retrying cmd 0x1B */
+#define OP3F_CAPTURE_MAX_RETRIES        3U
+#define OP3F_CAPTURE_ERR_LIMIT          5U
 
 static inline ULONG mmio_rd(const volatile ULONG *base, ULONG off) {
     return base[off >> 2];
@@ -366,8 +383,14 @@ typedef struct {
     KSPIN_LOCK      state_lock;
     KEVENT          ta_mutex;            /* SynchronizationEvent (initially signaled) */
     KEVENT          stop_event;          /* NotificationEvent */
+    KEVENT          display_on_event;    /* NotificationEvent: signaled while display_on != 0 */
     KEVENT          capture_wake_event;  /* SynchronizationEvent */
     KEVENT          capture_cancel_event;/* NotificationEvent */
+    PVOID           disp_cb_handle;      /* PoRegisterPowerSettingCallback(GUID_CONSOLE_DISPLAY_STATE) */
+    NTSTATUS        disp_cb_rc;
+    volatile ULONG  display_on;          /* 1 = On/Dimmed, 0 = Off */
+    ULONG           disp_sleep_count;
+    ULONG           disp_wake_count;
     PVOID           probe_thread_obj;
     PVOID           capture_thread_obj;
     IRP            *pending_capture_irp; /* guarded exclusively by Cancel SpinLock */
@@ -387,6 +410,19 @@ typedef struct {
 
     /* Stage-2 HP 0x00442014 <-> OP3 TA translator state */
     OP3F_STAGE2_STATE s2;
+
+    /* Coexistence callback \Callback\Op3FpcBioActive with op3touch.sys Home button */
+    KEVENT          bio_cb_mutex;        /* SynchronizationEvent (PASSIVE_LEVEL serializer for bio_active + ExNotifyCallback) */
+    PVOID           bio_cb_obj;
+    volatile ULONG  bio_active;
+    volatile ULONG  capture_awaiting_consume;
+    volatile ULONG  ta_bio_busy;
+    volatile ULONG  capture_cancelled_flag;
+    UCHAR           need_finger_lift;
+    UCHAR           reserved1[3];
+    ULONG           bio_active_transitions;
+    ULONG           last_cap_phase;
+    ULONG           last_cap_ta_rc;
 
     /* Diagnostics */
     ULONG           gpio14_before;
@@ -735,7 +771,13 @@ static void op3f_log_probe_state(OP3F_DEV_EXT *d) {
     reg_set_dword(hk, L"HpBridgeWord1",       d->hp_bridge_word1);
     reg_set_dword(hk, L"HpBridgeLastTargetCmd", d->s2.BridgeLastTargetCmd);
     reg_set_dword(hk, L"HpBridgeLastStatus",  (ULONG)d->s2.BridgeLastStatus);
+    reg_set_dword(hk, L"HpEnrolBegin",        d->s2.EnrolBeginCount);
+    reg_set_dword(hk, L"HpEnrolStep",         d->s2.EnrolStepCount);
     reg_set_dword(hk, L"HpEnrolComplete",     d->s2.EnrolCompleteCount);
+    reg_set_dword(hk, L"HpEnrolUiStep",       (ULONG)d->s2.EnrollUiStep);
+    reg_set_dword(hk, L"HpEnrolSubTouches",   d->s2.EnrolSubTouches);
+    reg_set_dword(hk, L"HpEnrolLastProgress", (ULONG)d->s2.EnrolLastProgress);
+    reg_set_dword(hk, L"HpEnrolBadAbsorbed",  d->s2.EnrolBadAbsorbed);
     reg_set_dword(hk, L"HpIdentifyCount",     d->s2.IdentifyCount);
     reg_set_dword(hk, L"HpIdentifyMatches",   d->s2.IdentifyMatchCount);
     reg_set_dword(hk, L"HpAuthOk",            d->s2.AuthHandshakeOk);
@@ -745,8 +787,150 @@ static void op3f_log_probe_state(OP3F_DEV_EXT *d) {
     reg_set_dword(hk, L"HpCaptureOk",         d->capture_ok_count);
     reg_set_dword(hk, L"HpCaptureFail",       d->capture_fail_count);
     reg_set_dword(hk, L"HpCaptureCancel",     d->capture_cancel_count);
+    reg_set_dword(hk, L"LastCapPhase",        d->last_cap_phase);
+    reg_set_dword(hk, L"LastCapTaRc",         d->last_cap_ta_rc);
+    reg_set_dword(hk, L"LastTaCmd",           d->s2.LastTaCmd);
+    reg_set_dword(hk, L"LastTaRc",            d->s2.LastTaRc);
+    reg_set_dword(hk, L"BioActiveTransitions", d->bio_active_transitions);
+    reg_set_dword(hk, L"BioActiveNow",        d->bio_active);
+    reg_set_dword(hk, L"DispCbRc",            (ULONG)d->disp_cb_rc);
+    reg_set_dword(hk, L"DisplayOn",           d->display_on);
+    reg_set_dword(hk, L"DispSleepCount",      d->disp_sleep_count);
+    reg_set_dword(hk, L"DispWakeCount",       d->disp_wake_count);
     ZwFlushKey(hk);
     ZwClose(hk);
+}
+
+/* ---- Coexistence IPC (\Callback\Op3FpcBioActive) with op3touch.sys Home button ----
+ * Serialized at PASSIVE_LEVEL by bio_cb_mutex so ExNotifyCallback delivery order can
+ * NEVER invert relative to d->bio_active and idle checks have zero TOCTOU window! */
+static BOOLEAN op3f_has_pending_capture(OP3F_DEV_EXT *d) {
+    _Alignas(4) KIRQL ci = 0U;
+    IoAcquireCancelSpinLock(&ci);
+    BOOLEAN has = (d->pending_capture_irp != 0) ? 1U : 0U;
+    IoReleaseCancelSpinLock(ci);
+    return has;
+}
+
+static void op3f_bio_set_active(OP3F_DEV_EXT *d, ULONG active) {
+    ULONG want = active ? 1U : 0U;
+    (void)KeWaitForSingleObject(&d->bio_cb_mutex, 0U, 0U, 0U, 0);
+    ULONG prev = d->bio_active;
+    d->bio_active = want;
+    if (prev != want) {
+        d->bio_active_transitions++;
+        if (d->bio_cb_obj) {
+            ExNotifyCallback(d->bio_cb_obj, (PVOID)(uintptr_t)want, 0);
+        }
+    }
+    KeSetEvent(&d->bio_cb_mutex, 0U, 0U);
+}
+
+/* Release Home-button suppression ONLY when no enrollment, capture IRP, TA op, or pending consume is active. */
+static void op3f_bio_release_if_idle(OP3F_DEV_EXT *d) {
+    (void)KeWaitForSingleObject(&d->bio_cb_mutex, 0U, 0U, 0U, 0);
+    BOOLEAN busy = op3f_has_pending_capture(d) ||
+                   (d->s2.EnrollActive != 0U) ||
+                   (d->capture_awaiting_consume != 0U) ||
+                   (d->ta_bio_busy != 0U);
+    if (!busy && d->bio_active != 0U) {
+        d->bio_active = 0U;
+        d->bio_active_transitions++;
+        if (d->bio_cb_obj) {
+            ExNotifyCallback(d->bio_cb_obj, (PVOID)0U, 0);
+        }
+    }
+    KeSetEvent(&d->bio_cb_mutex, 0U, 0U);
+}
+
+static void op3f_bio_ta_enter(OP3F_DEV_EXT *d) {
+    (void)KeWaitForSingleObject(&d->bio_cb_mutex, 0U, 0U, 0U, 0);
+    d->ta_bio_busy++;
+    if (d->bio_active == 0U) {
+        d->bio_active = 1U;
+        d->bio_active_transitions++;
+        if (d->bio_cb_obj) {
+            ExNotifyCallback(d->bio_cb_obj, (PVOID)1U, 0);
+        }
+    }
+    KeSetEvent(&d->bio_cb_mutex, 0U, 0U);
+}
+
+static void op3f_bio_ta_leave(OP3F_DEV_EXT *d) {
+    (void)KeWaitForSingleObject(&d->bio_cb_mutex, 0U, 0U, 0U, 0);
+    if (d->ta_bio_busy > 0U) d->ta_bio_busy--;
+    BOOLEAN busy = op3f_has_pending_capture(d) ||
+                   (d->s2.EnrollActive != 0U) ||
+                   (d->capture_awaiting_consume != 0U) ||
+                   (d->ta_bio_busy != 0U);
+    if (!busy && d->bio_active != 0U) {
+        d->bio_active = 0U;
+        d->bio_active_transitions++;
+        if (d->bio_cb_obj) {
+            ExNotifyCallback(d->bio_cb_obj, (PVOID)0U, 0);
+        }
+    }
+    KeSetEvent(&d->bio_cb_mutex, 0U, 0U);
+}
+
+/* Discard any dangling TA enrollment session (caller MUST hold ta_mutex). */
+static void op3f_abort_dangling_enrol_locked(OP3F_DEV_EXT *d) {
+    if (d->s2.EnrollActive) {
+        if (d->tree_dev && d->tree_fo) {
+            ULONG erc = 0U;
+            (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_END_ENROL, 0U, &erc, 0);
+        }
+        d->s2.EnrollActive = 0U;
+        d->s2.AuthValidated = 0U;
+    }
+    op3f_s2_reset_enrol_cache(&d->s2);
+}
+
+/* ---- Phase 1 Display-Off Gating (GUID_CONSOLE_DISPLAY_STATE) ---- */
+static NTSTATUS op3f_disp_power_cb(const OP3F_GUID *guid, PVOID val, ULONG len, PVOID ctx) {
+    (void)guid;
+    OP3F_DEV_EXT *d = (OP3F_DEV_EXT *)ctx;
+    if (!d || !val || len < (ULONG)sizeof(ULONG)) return STATUS_SUCCESS;
+    ULONG st = *(const ULONG *)val;
+    ULONG on = (st != 0U) ? 1U : 0U; /* 1=On, 2=Dimmed -> active; 0=Off -> pause capture polling at 0 Hz */
+    ULONG prev = d->display_on;
+    d->display_on = on;
+    __asm__ volatile("dsb sy" ::: "memory");
+    if (on) {
+        KeSetEvent(&d->display_on_event, 0U, 0U);
+    } else {
+        KeClearEvent(&d->display_on_event);
+    }
+    if (prev != on) {
+        if (on) d->disp_wake_count++;
+        else    d->disp_sleep_count++;
+    }
+    return STATUS_SUCCESS;
+}
+
+/* Pause capture polling at 0 Hz while display_on == 0U; wakes immediately (0 ms latency)
+ * when screen turns ON, pending capture IRP is cancelled, or driver stops.
+ * Returns 1U to resume polling, 0U if capture was cancelled or driver is stopping. */
+static BOOLEAN op3f_wait_display_on(OP3F_DEV_EXT *d) {
+    if (d->display_on != 0U) return 1U;
+
+    PVOID wait_objs[3];
+    wait_objs[0] = &d->display_on_event;
+    wait_objs[1] = &d->capture_cancel_event;
+    wait_objs[2] = &d->stop_event;
+
+    while (!d->stop_flag && d->display_on == 0U && op3f_has_pending_capture(d)) {
+        NTSTATUS wst = KeWaitForMultipleObjects(
+            3U, wait_objs, 1U /* WaitAny */, 0U /* Executive */, 0U /* KernelMode */,
+            0U /* Alertable */, 0 /* Infinite */, 0);
+        if (d->stop_flag || !op3f_has_pending_capture(d)) {
+            return 0U;
+        }
+        if (wst == 1 /* STATUS_WAIT_1: stale capture_cancel_event from prior IRP */) {
+            KeClearEvent(&d->capture_cancel_event);
+        }
+    }
+    return (!d->stop_flag && op3f_has_pending_capture(d)) ? 1U : 0U;
 }
 
 /* ---- Cancellable Async IOCTL_BIOMETRIC_CAPTURE_DATA (0x00440014) Worker ---- */
@@ -755,88 +939,316 @@ static void op3f_cancel_capture_irp(DEVICE_OBJECT *dev, IRP *irp) {
     if (d->pending_capture_irp == irp) {
         d->pending_capture_irp = 0;
     }
+    d->capture_cancelled_flag = 1U;
     d->capture_cancel_count++;
     IoReleaseCancelSpinLock(irp->CancelIrql);
     KeSetEvent(&d->capture_cancel_event, 0U, 0U);
+    KeSetEvent(&d->capture_wake_event, 0U, 0U);
     irp->IoStatus.Status      = STATUS_CANCELLED;
     irp->IoStatus.Information = 0U;
     IofCompleteRequest(irp, 0);
 }
 
+static void op3f_capture_sleep_ms(OP3F_DEV_EXT *d, LONGLONG ms) {
+    LONGLONG delay = -(ms * 10000LL);
+    (void)KeWaitForSingleObject(&d->capture_cancel_event, 0U, 0U, 0U, &delay);
+}
+
+/*
+ * Binary-verified OP3 fpctzapp.mbn 3-phase capture flow:
+ *   Phase 0 (cmd 0x0B fpc_ta_check_finger_lost -> 0x8684):
+ *     Always resets fpc_lib_finger_present state [0x9b120+4] = 4!
+ *     When need_finger_lift != 0 (after a prior tap), polls until rc == 6 (FINGER_LOST).
+ *   Phase 1 (cmd 0x0A fpc_ta_check_finger_present -> 0x8514):
+ *     State machine 4 -> 2 (rc=3) -> 0 (rc=1) -> finger detected (rc=5)!
+ *     rc=4 (partial) / rc=6 (false wake) / rc=1 (waiting) keep polling.
+ *   Phase 2 (cmd 0x1B fpc_ta_capture_image -> 0x5890 -> 0x8710):
+ *     Captures 56x192 (0x2A00 B) image into TA buffer 0x96000, preprocesses & checks quality!
+ *     rc=0 -> ACCEPT (ready for cmd 0x04 ENROL or cmd 0x08 IDENTIFY!)
+ *     rc=6/9/10 -> retry once after settle delay, then REJECT (POOR_QUALITY) so enroll retries cleanly!
+ */
 static void op3f_capture_thread(PVOID ctx) {
     OP3F_DEV_EXT *d = (OP3F_DEV_EXT *)ctx;
 
     while (!d->stop_flag) {
-        (void)KeWaitForSingleObject(&d->capture_wake_event, 0U, 0U, 0U, 0);
+        /* If bio_active / EnrollActive / capture_awaiting_consume is still held with no pending
+         * capture IRP, arm a watchdog so Home button & FPC_WAKE_SETUP ALWAYS recover cleanly!
+         * During active EnrollActive, allow 60.0 s so the user can read "Now try another angle"
+         * and tap "Next" without aborting the TA session! */
+        BOOLEAN need_wdog = (!op3f_has_pending_capture(d) &&
+                             (d->bio_active || d->s2.EnrollActive || d->capture_awaiting_consume)) ? 1U : 0U;
+        LONGLONG wdog_timeout = d->s2.EnrollActive ? -600000000LL /* 60.0 s */ : -30000000LL /* 3.0 s */;
+        NTSTATUS wst = KeWaitForSingleObject(
+            &d->capture_wake_event, 0U, 0U, 0U, need_wdog ? &wdog_timeout : 0);
         if (d->stop_flag) break;
 
-        _Alignas(4) KIRQL ci = 0U;
-        IoAcquireCancelSpinLock(&ci);
-        BOOLEAN has_irp = (d->pending_capture_irp != 0) ? 1U : 0U;
-        IoReleaseCancelSpinLock(ci);
-        if (!has_irp) continue;
+        if (!op3f_has_pending_capture(d)) {
+            if (wst == STATUS_TIMEOUT && d->ta_bio_busy != 0U) {
+                continue; /* bridge TA call currently in flight; keep watching */
+            }
+            if (wst != STATUS_TIMEOUT && d->capture_cancelled_flag == 0U) {
+                continue; /* spurious/delayed capture_wake_event signal — do NOT abort enrollment! */
+            }
+            d->capture_cancelled_flag = 0U;
+            if (!d->bio_active && !d->s2.EnrollActive && !d->capture_awaiting_consume) {
+                continue; /* already cleanly released by Identify/EndEnroll! */
+            }
+            /* Cancelled capture OR abandoned-session watchdog: cleanly end any dangling
+             * enrollment, re-arm FPC_WAKE_SETUP (0x0C), and release Home-button suppression! */
+            (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+            op3f_abort_dangling_enrol_locked(d);
+            if (d->tree_dev && d->tree_fo) {
+                ULONG wrc = 0U;
+                (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_FINGER_DETECT_INIT, 0U, &wrc, 0);
+            }
+            KeSetEvent(&d->ta_mutex, 0U, 0U);
+            d->capture_awaiting_consume = 0U;
+            op3f_bio_release_if_idle(d);
+            continue;
+        }
 
-        ULONG bad_streak = 0U;
+        op3f_bio_set_active(d, 1U);
+
         OP3F_HRESULT cap_hr = OP3F_S_OK;
         ULONG cap_status = OP3F_WINBIO_SENSOR_ACCEPT;
         ULONG cap_reject = 0U;
         BOOLEAN cap_done = 0U;
 
-        while (!d->stop_flag && !cap_done) {
-            IoAcquireCancelSpinLock(&ci);
-            has_irp = (d->pending_capture_irp != 0) ? 1U : 0U;
-            IoReleaseCancelSpinLock(ci);
-            if (!has_irp) break; /* cancelled by caller */
+        /* Outer milestone-pacing loop: during active enrollment, absorb extra OP3 56x192 sub-touches
+         * (Phase 0 lift -> Phase 1 detect -> Phase 2 capture -> cmd 0x04 ENROL) inside the same
+         * cancellable capture IRP until TA progress crosses the next HP UI milestone or 100%! */
+        while (!d->stop_flag && !cap_done && op3f_has_pending_capture(d)) {
+            ULONG err_streak = 0U;
+            ULONG cap_retries = 0U;
 
-            (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
-            NTSTATUS tst = op3f_tree_open_locked(d);
-            if (!NT_SUCCESS(tst)) {
-                cap_hr     = OP3F_WINBIO_E_DEVICE_FAILURE;
-                cap_status = OP3F_WINBIO_SENSOR_FAILURE;
-                cap_done   = 1U;
-            } else {
+            /* Phase 0: Reset finger_present state to 4 via cmd 0x0B; wait for finger lift if needed. */
+            BOOLEAN reset_done = 0U;
+            while (!d->stop_flag && !cap_done && (!reset_done || d->need_finger_lift)) {
+                if (!op3f_has_pending_capture(d)) break;
+                if (d->display_on == 0U) {
+                    if (!op3f_wait_display_on(d)) break;
+                    continue;
+                }
+
+                d->last_cap_phase = 1U; /* Phase 0: check_finger_lost / reset */
+                (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+                NTSTATUS tst = op3f_tree_open_locked(d);
                 ULONG rc = 0xFFU;
-                tst = op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_CAPTURE_IMAGE, 0U, &rc, 0);
+                if (NT_SUCCESS(tst)) {
+                    tst = op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_CHECK_FINGER_LOST, 0U, &rc, 0);
+                }
+                KeSetEvent(&d->ta_mutex, 0U, 0U);
+                d->last_cap_ta_rc = NT_SUCCESS(tst) ? rc : (ULONG)tst;
+
                 if (!NT_SUCCESS(tst)) {
                     cap_hr     = OP3F_WINBIO_E_DEVICE_FAILURE;
                     cap_status = OP3F_WINBIO_SENSOR_FAILURE;
                     cap_done   = 1U;
-                } else if (rc == 0U) {
-                    /* FPC_CAPTURE_OK: image captured inside OP3 TA! */
-                    cap_hr     = OP3F_S_OK;
-                    cap_status = OP3F_WINBIO_SENSOR_ACCEPT;
-                    cap_reject = 0U;
-                    cap_done   = 1U;
+                } else if (rc == 6U) {
+                    /* Finger confirmed NOT on sensor, state reset to 4, sensor deep-slept! */
+                    reset_done = 1U;
+                    d->need_finger_lift = 0U;
+                    err_streak = 0U;
                 } else if (rc == 4U) {
-                    /* FPC_CAPTURE_BAD_IMAGE */
-                    bad_streak++;
-                    if (bad_streak >= OP3F_CAPTURE_BAD_IMG_LIMIT) {
-                        cap_hr     = OP3F_WINBIO_E_BAD_CAPTURE;
-                        cap_status = OP3F_WINBIO_SENSOR_REJECT;
-                        cap_reject = OP3F_WINBIO_FP_POOR_QUALITY;
-                        cap_done   = 1U;
+                    /* Finger still touching sensor; state was already reset to 4. */
+                    reset_done = 1U;
+                    err_streak = 0U;
+                    if (d->need_finger_lift) {
+                        op3f_capture_sleep_ms(d, OP3F_CAPTURE_POLL_MS);
                     }
-                } else if (rc == 10U) {
-                    /* FPC_CAPTURE_NO_FINGER: waiting for touch */
-                    bad_streak = 0U;
-                } else if (rc == 1U || rc == 3U) {
-                    /* FPC_CAPTURE_FINGER_DOWN / WAIT_FINGER: keep polling */
                 } else {
+                    err_streak++;
+                    if (err_streak >= OP3F_CAPTURE_ERR_LIMIT) {
+                        cap_hr     = OP3F_WINBIO_E_DEVICE_FAILURE;
+                        cap_status = OP3F_WINBIO_SENSOR_FAILURE;
+                        cap_done   = 1U;
+                    } else {
+                        op3f_capture_sleep_ms(d, OP3F_CAPTURE_POLL_MS);
+                    }
+                }
+            }
+
+            /* Phase 1 & Phase 2: Wait for finger down (cmd 0x0A -> rc=5), then capture (cmd 0x1B -> rc=0)! */
+            err_streak = 0U;
+            BOOLEAN need_next_subtouch = 0U;
+            while (!d->stop_flag && !cap_done && !need_next_subtouch) {
+                if (!op3f_has_pending_capture(d)) break;
+                if (d->display_on == 0U) {
+                    /* Best-effort deep-sleep & reset TA state via single cmd 0x0B before 0 Hz wait */
+                    (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+                    if (d->tree_dev && d->tree_fo) {
+                        ULONG drc = 0U;
+                        (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_CHECK_FINGER_LOST, 0U, &drc, 0);
+                    }
+                    KeSetEvent(&d->ta_mutex, 0U, 0U);
+                    if (!op3f_wait_display_on(d)) break;
+                    need_next_subtouch = 1U;
+                    break;
+                }
+
+                d->last_cap_phase = 2U; /* Phase 1: check_finger_present (0x0A) */
+                (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+                NTSTATUS tst = op3f_tree_open_locked(d);
+                ULONG rc = 0xFFU;
+                if (NT_SUCCESS(tst)) {
+                    tst = op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_CHECK_FINGER_PRESENT, 0U, &rc, 0);
+                }
+                KeSetEvent(&d->ta_mutex, 0U, 0U);
+                d->last_cap_ta_rc = NT_SUCCESS(tst) ? rc : (ULONG)tst;
+
+                if (!NT_SUCCESS(tst)) {
                     cap_hr     = OP3F_WINBIO_E_DEVICE_FAILURE;
                     cap_status = OP3F_WINBIO_SENSOR_FAILURE;
                     cap_done   = 1U;
+                    break;
                 }
-            }
-            KeSetEvent(&d->ta_mutex, 0U, 0U);
 
-            if (!cap_done) {
-                LONGLONG delay = -(OP3F_CAPTURE_POLL_MS * 10000LL);
-                (void)KeWaitForSingleObject(&d->capture_cancel_event, 0U, 0U, 0U, &delay);
+                if (rc == 3U) {
+                    /* State 4 -> 2 setup done; advance immediately to state 2 -> 0 without sleeping! */
+                    err_streak = 0U;
+                    continue;
+                }
+                if (rc == 1U || rc == 4U || rc == 6U) {
+                    /* 1=armed/waiting, 4=partial touch wait, 6=no subareas (auto-reset to 4) */
+                    err_streak = 0U;
+                    op3f_capture_sleep_ms(d, OP3F_CAPTURE_POLL_MS);
+                    continue;
+                }
+                if (rc != 5U) {
+                    /* rc == 10 (finger present error) or unexpected: retry up to limit */
+                    err_streak++;
+                    if (err_streak >= OP3F_CAPTURE_ERR_LIMIT) {
+                        cap_hr     = OP3F_WINBIO_E_DEVICE_FAILURE;
+                        cap_status = OP3F_WINBIO_SENSOR_FAILURE;
+                        cap_done   = 1U;
+                        break;
+                    }
+                    op3f_capture_sleep_ms(d, OP3F_CAPTURE_POLL_MS);
+                    continue;
+                }
+
+                /* rc == 5: FINGER PRESENT! Let fingertip settle flat on 56x192 strip before cmd 0x1B. */
+                op3f_capture_sleep_ms(d, OP3F_CAPTURE_SETTLE_MS);
+                if (d->stop_flag || !op3f_has_pending_capture(d)) break;
+
+                /* Phase 2: cmd 0x1B (fpc_ta_capture_image -> 0x8710) with lift-aware retries! */
+                err_streak = 0U;
+                cap_retries = 0U;
+                BOOLEAN finger_lifted_early = 0U;
+                while (!d->stop_flag && !cap_done && !need_next_subtouch && !finger_lifted_early) {
+                    if (!op3f_has_pending_capture(d)) break;
+                    if (d->display_on == 0U) {
+                        (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+                        if (d->tree_dev && d->tree_fo) {
+                            ULONG drc = 0U;
+                            (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_CHECK_FINGER_LOST, 0U, &drc, 0);
+                        }
+                        KeSetEvent(&d->ta_mutex, 0U, 0U);
+                        if (!op3f_wait_display_on(d)) break;
+                        need_next_subtouch = 1U;
+                        break;
+                    }
+
+                    d->last_cap_phase = 3U; /* Phase 2: capture_image (0x1B) */
+                    (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+                    tst = op3f_tree_open_locked(d);
+                    ULONG crc = 0xFFU;
+                    if (NT_SUCCESS(tst)) {
+                        tst = op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_CAPTURE_IMAGE, 0U, &crc, 0);
+                    }
+
+                    if (!NT_SUCCESS(tst)) {
+                        KeSetEvent(&d->ta_mutex, 0U, 0U);
+                        d->last_cap_ta_rc = (ULONG)tst;
+                        cap_hr     = OP3F_WINBIO_E_DEVICE_FAILURE;
+                        cap_status = OP3F_WINBIO_SENSOR_FAILURE;
+                        cap_done   = 1U;
+                    } else if (crc == 0U) {
+                        d->last_cap_ta_rc = 0U;
+                        if (d->s2.EnrollActive != 0U) {
+                            /* Run TA cmd 0x04 ENROL immediately under ta_mutex & pace to HP's 6-sample budget! */
+                            OP3F_ULONG eprog = 0U, eres = 0U, erem = 1U;
+                            OP3F_LONG  ehpst = -1;
+                            op3f_s2_exec_ta_enrol_step(&d->s2, &k_ta_ops, d, &eprog, &eres, &ehpst, &erem);
+                            OP3F_ULONG emit_rem = erem;
+                            BOOLEAN do_emit = op3f_s2_should_emit_enrol_step(
+                                &d->s2, ehpst, eprog, &emit_rem);
+                            if (do_emit) {
+                                d->s2.CachedEnrolValid = 1U;
+                                d->s2.CachedEnrolHpSt  = ehpst;
+                                d->s2.CachedEnrolRem   = emit_rem;
+                            }
+                            KeSetEvent(&d->ta_mutex, 0U, 0U);
+                            d->need_finger_lift = 1U;
+                            if (do_emit) {
+                                cap_hr     = OP3F_S_OK;
+                                cap_status = OP3F_WINBIO_SENSOR_ACCEPT;
+                                cap_reject = 0U;
+                                cap_done   = 1U;
+                                d->capture_awaiting_consume = 1U;
+                            } else {
+                                /* Sub-touch accepted (below milestone) or bad sub-touch quietly absorbed:
+                                 * loop back to Phase 0 (wait lift -> next tap) without completing IRP! */
+                                need_next_subtouch = 1U;
+                            }
+                        } else {
+                            KeSetEvent(&d->ta_mutex, 0U, 0U);
+                            /* Non-enroll capture (Identify / duplicate check): ready for cmd 0x08 IDENTIFY! */
+                            cap_hr     = OP3F_S_OK;
+                            cap_status = OP3F_WINBIO_SENSOR_ACCEPT;
+                            cap_reject = 0U;
+                            cap_done   = 1U;
+                            d->need_finger_lift = 1U;
+                            d->capture_awaiting_consume = 1U;
+                        }
+                    } else {
+                        KeSetEvent(&d->ta_mutex, 0U, 0U);
+                        d->last_cap_ta_rc = crc;
+                        if (cap_retries < OP3F_CAPTURE_MAX_RETRIES) {
+                            cap_retries++;
+                            op3f_capture_sleep_ms(d, OP3F_CAPTURE_RETRY_MS);
+                            if (d->stop_flag || !op3f_has_pending_capture(d)) break;
+                            /* Check if user lifted finger early before retrying cmd 0x1B */
+                            (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+                            ULONG lrc = 0xFFU;
+                            NTSTATUS lst = op3f_tree_open_locked(d);
+                            if (NT_SUCCESS(lst)) {
+                                lst = op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_CHECK_FINGER_LOST, 0U, &lrc, 0);
+                            }
+                            KeSetEvent(&d->ta_mutex, 0U, 0U);
+                            if (NT_SUCCESS(lst) && lrc == 6U) {
+                                /* Finger lifted early -> silently return to Phase 1 (cmd 0x0A)! */
+                                d->need_finger_lift = 0U;
+                                finger_lifted_early = 1U;
+                            }
+                        } else {
+                            BOOLEAN emit_bad = 1U;
+                            if (d->s2.EnrollActive != 0U) {
+                                (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+                                emit_bad = op3f_s2_on_enrol_capture_bad(&d->s2);
+                                KeSetEvent(&d->ta_mutex, 0U, 0U);
+                            }
+                            if (emit_bad) {
+                                /* Non-fatal poor quality / partial image -> Windows Hello asks to touch again */
+                                cap_hr     = OP3F_WINBIO_E_BAD_CAPTURE;
+                                cap_status = OP3F_WINBIO_SENSOR_REJECT;
+                                cap_reject = OP3F_WINBIO_FP_POOR_QUALITY;
+                                cap_done   = 1U;
+                                d->need_finger_lift = 1U;
+                            } else {
+                                /* Quietly absorb 1st/2nd consecutive bad sub-touch during enrollment! */
+                                d->need_finger_lift = 1U;
+                                need_next_subtouch = 1U;
+                            }
+                        }
+                    }
+                }
             }
         }
 
         /* Take ownership of pending capture IRP atomically under Cancel SpinLock */
         IRP *irp = 0;
+        _Alignas(4) KIRQL ci = 0U;
         IoAcquireCancelSpinLock(&ci);
         if (d->pending_capture_irp && !d->pending_capture_irp->Cancel) {
             irp = d->pending_capture_irp;
@@ -854,24 +1266,40 @@ static void op3f_capture_thread(PVOID ctx) {
                 irp->IoStatus.Information = (ULONG)sizeof(OP3F_WINBIO_CAPTURE_DATA);
                 if (cap_status == OP3F_WINBIO_SENSOR_ACCEPT) {
                     d->capture_ok_count++;
+                    if (d->capture_ok_count <= 3U) {
+                        op3f_log_probe_state(d);
+                    }
                 } else {
                     d->capture_fail_count++;
+                    op3f_log_probe_state(d);
                 }
             } else {
+                d->capture_awaiting_consume = 0U;
                 irp->IoStatus.Status      = STATUS_CANCELLED;
                 irp->IoStatus.Information = 0U;
             }
             IofCompleteRequest(irp, 0);
+        } else {
+            d->capture_awaiting_consume = 0U;
         }
 
-        /* Re-arm FPC_WAKE_SETUP (0x0C) on cancel, failure, or shutdown so op3touch.sys Home stays live! */
-        if (!cap_done || cap_status != OP3F_WINBIO_SENSOR_ACCEPT || d->stop_flag) {
-            (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
-            if (d->tree_dev && d->tree_fo) {
-                ULONG wrc = 0U;
-                (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_FINGER_DETECT_INIT, 0U, &wrc, 0);
+        /* On cancel or stop, ALWAYS abort dangling enrollment (EngineAdapterDiscardEnrollment sends
+         * zero IOCTLs!) and re-arm FPC_WAKE_SETUP (0x0C) so Home button is never stuck disabled!
+         * On non-fatal BAD_CAPTURE during active Enroll, keep EnrollActive=1 so user can tap again. */
+        BOOLEAN was_cancelled = (!cap_done || !irp || d->stop_flag) ? 1U : 0U;
+        if (was_cancelled || cap_status != OP3F_WINBIO_SENSOR_ACCEPT) {
+            if (was_cancelled || cap_status == OP3F_WINBIO_SENSOR_FAILURE || !d->s2.EnrollActive) {
+                (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+                if (was_cancelled || cap_status == OP3F_WINBIO_SENSOR_FAILURE) {
+                    op3f_abort_dangling_enrol_locked(d);
+                }
+                if (d->tree_dev && d->tree_fo) {
+                    ULONG wrc = 0U;
+                    (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_FINGER_DETECT_INIT, 0U, &wrc, 0);
+                }
+                KeSetEvent(&d->ta_mutex, 0U, 0U);
             }
-            KeSetEvent(&d->ta_mutex, 0U, 0U);
+            op3f_bio_release_if_idle(d);
         }
     }
 
@@ -909,6 +1337,7 @@ static void op3f_probe_thread(PVOID ctx) {
 
     d->probe.TreeOpenRc = open_st;
     if (NT_SUCCESS(open_st) && !d->stop_flag) {
+        op3f_bio_ta_enter(d);
         (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
 
         ULONG rc = 0xFFU, val = 0U;
@@ -959,6 +1388,7 @@ static void op3f_probe_thread(PVOID ctx) {
         d->probe.WakeRearmRc = NT_SUCCESS(st) ? rc : (ULONG)st;
 
         KeSetEvent(&d->ta_mutex, 0U, 0U);
+        op3f_bio_ta_leave(d);
 
         KIRQL irql = KeAcquireSpinLockRaiseToDpc(&d->state_lock);
         d->probe.ProbeDone = 1U;
@@ -1035,10 +1465,27 @@ static NTSTATUS op3f_dispatch_cleanup(DEVICE_OBJECT *dev, IRP *irp) {
 
     if (cancel_irp) {
         d->capture_cancel_count++;
+        d->capture_awaiting_consume = 0U;
         KeSetEvent(&d->capture_cancel_event, 0U, 0U);
+        KeSetEvent(&d->capture_wake_event, 0U, 0U);
         cancel_irp->IoStatus.Status      = STATUS_CANCELLED;
         cancel_irp->IoStatus.Information = 0U;
         IofCompleteRequest(cancel_irp, 0);
+    }
+    /* Handle close/cleanup: cleanly abort any abandoned enrollment & restore Home button! */
+    if (d->s2.EnrollActive || d->capture_awaiting_consume) {
+        op3f_bio_ta_enter(d);
+        (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+        op3f_abort_dangling_enrol_locked(d);
+        if (d->tree_dev && d->tree_fo) {
+            ULONG wrc = 0U;
+            (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_FINGER_DETECT_INIT, 0U, &wrc, 0);
+        }
+        KeSetEvent(&d->ta_mutex, 0U, 0U);
+        d->capture_awaiting_consume = 0U;
+        op3f_bio_ta_leave(d);
+    } else {
+        op3f_bio_release_if_idle(d);
     }
 
     irp->IoStatus.Status      = STATUS_SUCCESS;
@@ -1080,7 +1527,10 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
     case OP3F_IOCTL_BIOMETRIC_RESET: {
         OP3F_HRESULT hr = OP3F_S_OK;
         if (out_len >= (ULONG)sizeof(OP3F_WINBIO_BLANK_PAYLOAD)) {
+            op3f_bio_ta_enter(d);
             (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
+            op3f_abort_dangling_enrol_locked(d);
+            d->capture_awaiting_consume = 0U;
             ULONG rc = 0xFFU;
             NTSTATUS tst = op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_INIT_SENSOR_CFG, 0U, &rc, 0);
             if (!NT_SUCCESS(tst) || rc != 0U) {
@@ -1091,6 +1541,7 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
             }
             (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_FINGER_DETECT_INIT, 0U, &rc, 0);
             KeSetEvent(&d->ta_mutex, 0U, 0U);
+            op3f_bio_ta_leave(d);
         }
         st = op3f_fill_reset_payload(hr, buf, out_len, &ret_len);
         d->probe.IoctlResetCount++;
@@ -1101,6 +1552,7 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
     case OP3F_IOCTL_BIOMETRIC_CALIBRATE: {
         OP3F_HRESULT hr = OP3F_S_OK;
         if (out_len >= (ULONG)sizeof(OP3F_WINBIO_CALIBRATION_INFO)) {
+            op3f_bio_ta_enter(d);
             (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
             ULONG rc = 0xFFU, val = 0U;
             NTSTATUS tst = op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_SELFTEST, 0U, &rc, &val);
@@ -1109,6 +1561,7 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
             }
             (void)op3f_ta_simple_cmd_locked(d, OP3F_TA_CMD_FINGER_DETECT_INIT, 0U, &rc, 0);
             KeSetEvent(&d->ta_mutex, 0U, 0U);
+            op3f_bio_ta_leave(d);
         }
         st = op3f_fill_calibrate_payload(hr, buf, out_len, &ret_len);
         d->probe.IoctlOtherCount++;
@@ -1138,16 +1591,24 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
         } else if (d->stop_flag) {
             st = STATUS_CANCELLED;
         } else {
-            /* FpcSensorAdapter!StartCapture REQUIRES STATUS_PENDING -> ERROR_IO_PENDING! */
+            /* FpcSensorAdapter!StartCapture REQUIRES STATUS_PENDING -> ERROR_IO_PENDING!
+             * Activate bio suppression & clear cancel state BEFORE publishing pending_capture_irp
+             * so capture_thread can never observe a delayed wake event after completing the IRP! */
+            op3f_bio_set_active(d, 1U);
+            KeClearEvent(&d->capture_cancel_event);
+            d->capture_cancelled_flag = 0U;
+
             _Alignas(4) KIRQL ci = 0U;
             IoAcquireCancelSpinLock(&ci);
             if (d->pending_capture_irp != 0) {
                 IoReleaseCancelSpinLock(ci);
+                op3f_bio_release_if_idle(d);
                 st = STATUS_DEVICE_NOT_READY;
                 break;
             }
             if (irp->Cancel) {
                 IoReleaseCancelSpinLock(ci);
+                op3f_bio_release_if_idle(d);
                 st = STATUS_CANCELLED;
                 break;
             }
@@ -1156,7 +1617,6 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
             d->pending_capture_irp = irp;
             IoReleaseCancelSpinLock(ci);
 
-            KeClearEvent(&d->capture_cancel_event);
             KeSetEvent(&d->capture_wake_event, 0U, 0U);
             d->last_ioctl_code = code;
             d->last_ioctl_rc   = STATUS_PENDING;
@@ -1189,6 +1649,7 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
                 op3f_mem_zero(outp, (ULONG)sizeof(*outp));
                 req_copy.ReqWords[0] = req_copy.CmdId;
 
+                op3f_bio_ta_enter(d);
                 (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
                 NTSTATUS tst = op3f_tree_open_locked(d);
                 if (NT_SUCCESS(tst)) {
@@ -1202,6 +1663,7 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
                     }
                 }
                 KeSetEvent(&d->ta_mutex, 0U, 0U);
+                op3f_bio_ta_leave(d);
 
                 outp->TreeStatus = tst;
                 ret_len = (ULONG)sizeof(OP3F_TA_PROXY_OUT);
@@ -1223,6 +1685,15 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
         ULONG prev_match = d->s2.IdentifyMatchCount;
         ULONG prev_save  = d->s2.DbSaveCount;
         ULONG prev_load  = d->s2.DbLoadCount;
+        ULONG br_target  = (buf && in_len >= 4U) ? ((const ULONG *)buf)[0] : 0U;
+        ULONG br_cmd     = (buf && in_len >= 8U) ? ((const ULONG *)buf)[1] : 0U;
+
+        /* Suppress Home button during ALL HP bridge TA calls (Targets 1/4/9/10)! */
+        if (br_target == OP3F_HP_TARGET_BIO && br_cmd == OP3F_HP_CMD_BIO_BEGIN_ENROL) {
+            d->need_finger_lift = 0U;
+            d->capture_awaiting_consume = 0U;
+        }
+        op3f_bio_ta_enter(d);
 
         (void)KeWaitForSingleObject(&d->ta_mutex, 0U, 0U, 0U, 0);
         NTSTATUS tst = op3f_tree_open_locked(d);
@@ -1234,7 +1705,20 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
         }
         KeSetEvent(&d->ta_mutex, 0U, 0U);
 
-        if (d->hp_bridge_count <= 4U ||
+        /* Release capture_awaiting_consume after ENROL / END_ENROL / IDENTIFY / DEINIT */
+        if ((br_target == OP3F_HP_TARGET_BIO &&
+             (br_cmd == OP3F_HP_CMD_BIO_ENROL ||
+              br_cmd == OP3F_HP_CMD_BIO_END_ENROL ||
+              br_cmd == OP3F_HP_CMD_BIO_IDENTIFY)) ||
+            (br_target == OP3F_HP_TARGET_LIFECYCLE && br_cmd == OP3F_HP_CMD_LIFE_DEINIT)) {
+            d->capture_awaiting_consume = 0U;
+        }
+        op3f_bio_ta_leave(d);
+
+        if (d->hp_bridge_count <= 12U ||
+            !NT_SUCCESS(st) ||
+            d->s2.BridgeLastStatus < 0 ||
+            d->s2.EnrolBeginCount <= 2U ||
             d->s2.EnrolCompleteCount != prev_enrol ||
             d->s2.IdentifyMatchCount != prev_match ||
             d->s2.DbSaveCount != prev_save ||
@@ -1264,8 +1748,16 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
 }
 
 static void op3f_stop_hw(OP3F_DEV_EXT *d) {
+    /* Unregister display-state power callback FIRST before tearing down threads/events! */
+    if (d->disp_cb_handle) {
+        (void)PoUnregisterPowerSettingCallback(d->disp_cb_handle);
+        d->disp_cb_handle = 0;
+    }
     d->stop_flag = 1U;
+    d->display_on = 1U;
+    __asm__ volatile("dsb sy" ::: "memory");
     KeSetEvent(&d->stop_event, 0U, 0U);
+    KeSetEvent(&d->display_on_event, 0U, 0U);
     KeSetEvent(&d->capture_cancel_event, 0U, 0U);
     KeSetEvent(&d->capture_wake_event, 0U, 0U);
 
@@ -1305,6 +1797,12 @@ static void op3f_stop_hw(OP3F_DEV_EXT *d) {
         d->wbdi_registered = 0U;
     }
     op3f_stage2_cleanup(&d->s2, &k_ta_ops, d);
+    d->capture_awaiting_consume = 0U;
+    op3f_bio_set_active(d, 0U);
+    if (d->bio_cb_obj) {
+        ObfDereferenceObject(d->bio_cb_obj);
+        d->bio_cb_obj = 0;
+    }
     if (d->tree_fo) {
         ObfDereferenceObject(d->tree_fo);
         d->tree_fo  = 0;
@@ -1316,6 +1814,21 @@ static void op3f_stop_hw(OP3F_DEV_EXT *d) {
 static NTSTATUS op3f_start_hw(OP3F_DEV_EXT *d) {
     if (d->hw_started) return STATUS_SUCCESS;
 
+    /* Open/create shared \Callback\Op3FpcBioActive to suppress op3touch.sys Home during bio sessions.
+     * MUST pass OBJ_CASE_INSENSITIVE | OBJ_PERMANENT (0x50) — proven in retail ntoskrnl!ExCreateCallback
+     * (0x8387E8 ZwClose + ObpDeleteNameCheck 0x697626): without OBJ_PERMANENT, the name is unlinked
+     * before ExCreateCallback returns, causing each driver to get a separate disconnected object! */
+    if (!d->bio_cb_obj) {
+        UNICODE_STRING cb_name;
+        OBJECT_ATTRIBUTES cb_oa;
+        RtlInitUnicodeString(&cb_name, L"\\Callback\\Op3FpcBioActive");
+        op3f_mem_zero(&cb_oa, (ULONG)sizeof(cb_oa));
+        cb_oa.Length = (ULONG)sizeof(cb_oa);
+        cb_oa.ObjectName = &cb_name;
+        cb_oa.Attributes = 0x00000050U; /* OBJ_CASE_INSENSITIVE | OBJ_PERMANENT */
+        (void)ExCreateCallback(&d->bio_cb_obj, &cb_oa, 1U /* Create */, 1U /* AllowMultiple */);
+    }
+
     /* Register GUID_DEVINTERFACE_BIOMETRIC_READER (enabled after probe completes!) */
     NTSTATUS if_st = IoRegisterDeviceInterface(d->pdo, &k_guid_wbdi_reader, 0, &d->wbdi_sym);
     d->probe.WbdiIfRc = if_st;
@@ -1326,10 +1839,23 @@ static NTSTATUS op3f_start_hw(OP3F_DEV_EXT *d) {
     d->probe.Stage         = 3U;
     d->probe.ProtocolStage = 2U;
     d->stop_flag           = 0U;
+    d->display_on          = 1U;
     KeInitializeEvent(&d->stop_event,           0U /* NotificationEvent */, 0U);
+    KeInitializeEvent(&d->display_on_event,     0U /* NotificationEvent */, 1U /* Signaled */);
     KeInitializeEvent(&d->ta_mutex,             1U /* SynchronizationEvent */, 1U /* Signaled */);
+    KeInitializeEvent(&d->bio_cb_mutex,         1U /* SynchronizationEvent */, 1U /* Signaled */);
     KeInitializeEvent(&d->capture_wake_event,   1U /* SynchronizationEvent */, 0U);
     KeInitializeEvent(&d->capture_cancel_event, 0U /* NotificationEvent */, 0U);
+
+    if (!d->disp_cb_handle) {
+        d->disp_cb_rc = PoRegisterPowerSettingCallback(
+            d->fdo,
+            &k_guid_console_display_state,
+            op3f_disp_power_cb,
+            d,
+            &d->disp_cb_handle);
+        reg_log_single_dword(L"DispCbRc", (ULONG)d->disp_cb_rc);
+    }
 
     HANDLE th = 0;
     NTSTATUS ts = PsCreateSystemThread(&th, 0x001F03FFU, 0, 0, 0, op3f_probe_thread, d);
@@ -1440,9 +1966,13 @@ static NTSTATUS op3f_add_device(DRIVER_OBJECT *drv, DEVICE_OBJECT *pdo) {
     d->probe.TaCountRc     = 0xFFU;
     d->probe.SelfTestRc    = 0xFFU;
     d->probe.WakeRearmRc   = 0xFFU;
+    d->display_on          = 1U;
+    d->disp_cb_rc          = STATUS_NOT_SUPPORTED;
     KeInitializeSpinLock(&d->state_lock);
     KeInitializeEvent(&d->stop_event,           0U, 0U);
+    KeInitializeEvent(&d->display_on_event,     0U, 1U);
     KeInitializeEvent(&d->ta_mutex,             1U, 1U);
+    KeInitializeEvent(&d->bio_cb_mutex,         1U, 1U);
     KeInitializeEvent(&d->capture_wake_event,   1U, 0U);
     KeInitializeEvent(&d->capture_cancel_event, 0U, 0U);
 

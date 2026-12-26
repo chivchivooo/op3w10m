@@ -131,6 +131,33 @@
 #endif
 #define OP3_VBUS_MAX_ERR_LOG_STREAK       4U
 
+/* ---- Native ACPI USBN(0/1) notification via \_SB.TCHP PDO (IOCTL_ACPI_EVAL_METHOD) ----
+ * Binary-verified against retail W10M acpi.sys (0x1b87c/0x1ca94/0x1cc20),
+ * ufxsynopsys.sys (0x25434/0x25574/0x14a7c/0x14c84), and QcUsbFnSsFilter8996.sys (0x40554c):
+ *   - IOCTL_ACPI_EVAL_METHOD = CTL_CODE(FILE_DEVICE_ACPI=0x32, 1, METHOD_BUFFERED=0, RW=3) = 0x0032C004
+ *   - ACPI_EVAL_INPUT_BUFFER_SIMPLE_INTEGER_SIGNATURE = 'IieA' = 0x49696541 ("AeiI")
+ *   - acpi.sys!0x1cacc requires OutputBufferLength >= 0x14 (20 B, sizeof(ACPI_EVAL_OUTPUT_BUFFER)).
+ */
+#define OP3_VBUS_IOCTL_ACPI_EVAL_METHOD   0x0032C004U
+#define OP3_VBUS_ACPI_IN_INT_SIG          0x49696541U /* "AeiI" */
+#define OP3_VBUS_ACPI_METHOD_USBN         0x4E425355U /* "USBN" */
+#define OP3_VBUS_ACPI_OUT_BUF_BYTES       32U
+
+typedef struct {
+    ULONG Signature;         /* +0x00 = 0x49696541 ("AeiI") */
+    ULONG MethodNameAsUlong; /* +0x04 = 0x4E425355 ("USBN") */
+    ULONG IntegerArgument;   /* +0x08 = 0 (Detach 0x81) or 1 (Attach 0x80) */
+} OP3_VBUS_ACPI_IN_INT;
+
+_Static_assert(sizeof(OP3_VBUS_ACPI_IN_INT) == 12U, "ACPI_EVAL_INPUT_BUFFER_SIMPLE_INTEGER must be 12 bytes");
+_Static_assert(__builtin_offsetof(OP3_VBUS_ACPI_IN_INT, Signature) == 0U, "Signature must be +0x00");
+_Static_assert(__builtin_offsetof(OP3_VBUS_ACPI_IN_INT, MethodNameAsUlong) == 4U, "MethodNameAsUlong must be +0x04");
+_Static_assert(__builtin_offsetof(OP3_VBUS_ACPI_IN_INT, IntegerArgument) == 8U, "IntegerArgument must be +0x08");
+_Static_assert(OP3_VBUS_IOCTL_ACPI_EVAL_METHOD == 0x0032C004U, "IOCTL_ACPI_EVAL_METHOD must be 0x0032C004");
+_Static_assert(OP3_VBUS_ACPI_IN_INT_SIG == 0x49696541U, "SIMPLE_INTEGER signature must be AeiI");
+_Static_assert(OP3_VBUS_ACPI_METHOD_USBN == 0x4E425355U, "Method name must be USBN");
+_Static_assert(OP3_VBUS_ACPI_OUT_BUF_BYTES >= 0x14U, "OutputBufferLength must be >= 0x14 for acpi.sys");
+
 _Static_assert(OP3_VBUS_PMI_PPID == 0x0213U, "PMI8994 usb-chgpth PPID must be 0x0213");
 _Static_assert(OP3_VBUS_RT_VALID_MASK == 0x07U, "USBIN RT_STS mask must cover UV|OV|SRC_DET");
 _Static_assert(OP3_VBUS_RT_PRESENT_MASK == 0x06U, "USBIN present test must use OV|SRC_DET only (UV ignored, as Linux)");
@@ -159,6 +186,10 @@ _Static_assert(OP3_VBUS_SPMI_REG_CHNL(511U) == 0xFFCU, "512 APIDs must fit in 4 
 #define OP3_VBUS_LOG_DWORD(name, val)     reg_log_dword((name), (val))
 #endif
 
+#ifndef OP3_VBUS_ACPI_DEV_T
+#define OP3_VBUS_ACPI_DEV_T               DEVICE_OBJECT
+#endif
+
 #ifndef OP3_VBUS_MMIO_RD
 static inline ULONG op3_vbus_mmio_rd(const volatile ULONG *base, ULONG off) {
     return base[off >> 2];
@@ -175,6 +206,7 @@ typedef struct {
     const volatile ULONG *gcc;            /* 0x0030F000 (4 KB RO uncached) */
     volatile ULONG       *qs;             /* 0x06AF8000 (4 KB RW uncached) */
     volatile ULONG       *spmi_obsrvr;    /* 0x04C00000 + 0x8000*apid (4 KB Observer) */
+    OP3_VBUS_ACPI_DEV_T  *acpi_dev;       /* \_SB.TCHP lower device object for IOCTL_ACPI_EVAL_METHOD */
 
     USHORT                apid;           /* discovered APID for PPID 0x0213 */
     UCHAR                 inited;         /* 1 once init() has run */
@@ -187,13 +219,68 @@ typedef struct {
     UCHAR                 last_rt_sts;    /* last read +0x10 INT_RT_STS */
     UCHAR                 last_in_sts;    /* last read +0x0D INPUT_STS */
     UCHAR                 err_streak;     /* consecutive SPMI read failures */
+    UCHAR                 fallback_notified; /* 1 once fallback mode emitted USBN(1) */
 
     ULONG                 set_count;      /* times HS_PHY_CTRL BIT(20) was asserted */
     ULONG                 clear_count;    /* times HS_PHY_CTRL BIT(20) was cleared */
     ULONG                 transitions;    /* debounced logical 0<->1 edges */
     ULONG                 skipped_off;    /* QSCRATCH syncs skipped due to GDSC/CLK off */
     ULONG                 spmi_errors;    /* total SPMI Observer read failures */
+    ULONG                 notify_ok;      /* successful \_SB.TCHP.USBN() evaluations */
+    ULONG                 notify_err;     /* failed \_SB.TCHP.USBN() evaluations */
+    ULONG                 last_notify_status; /* last NTSTATUS from USBN() */
 } OP3_USB_VBUS_CTX;
+
+#ifndef OP3_VBUS_NOTIFY_ACPI
+static __attribute__((noinline)) NTSTATUS op3_vbus_eval_acpi_usbn(OP3_VBUS_ACPI_DEV_T *acpi_dev, UCHAR vbus_present) {
+    if (!acpi_dev) return STATUS_DEVICE_NOT_CONNECTED;
+    OP3_VBUS_ACPI_IN_INT in;
+    UCHAR out_buf[OP3_VBUS_ACPI_OUT_BUF_BYTES];
+    in.Signature = OP3_VBUS_ACPI_IN_INT_SIG;
+    in.MethodNameAsUlong = OP3_VBUS_ACPI_METHOD_USBN;
+    in.IntegerArgument = vbus_present ? 1U : 0U;
+    for (ULONG i = 0; i < (ULONG)sizeof(out_buf); ++i) out_buf[i] = 0U;
+
+    KEVENT ev;
+    IO_STATUS_BLOCK iosb;
+    KeInitializeEvent(&ev, 0 /* NotificationEvent */, 0);
+    iosb.Status = STATUS_SUCCESS;
+    iosb.Information = 0;
+
+    IRP *irp = IoBuildDeviceIoControlRequest(
+        OP3_VBUS_IOCTL_ACPI_EVAL_METHOD, acpi_dev,
+        &in, (ULONG)sizeof(in),
+        out_buf, (ULONG)sizeof(out_buf),
+        0U /* IRP_MJ_DEVICE_CONTROL */,
+        &ev, &iosb);
+    if (!irp) return STATUS_INSUFFICIENT_RESOURCES;
+
+    NTSTATUS st = IofCallDriver(acpi_dev, irp);
+    if (st == STATUS_PENDING) {
+        KeWaitForSingleObject(&ev, 0, 0, 0, 0);
+        st = iosb.Status;
+    }
+    return st;
+}
+#define OP3_VBUS_NOTIFY_ACPI(u, v)        op3_vbus_eval_acpi_usbn((u)->acpi_dev, (v))
+#endif
+
+/* Deliver native ACPI Attach (0x80) / Detach (0x81) to \_SB.URS0.UFN0 via \_SB.TCHP.USBN.
+ * Called strictly at PASSIVE_LEVEL ONLY on boot init and debounced edges (zero steady-state spam).
+ * Non-fatal on legacy DSDTs without Method(USBN) (acpi.sys returns STATUS_OBJECT_NAME_NOT_FOUND). */
+static __attribute__((noinline)) void op3_vbus_notify_acpi(OP3_USB_VBUS_CTX *u, UCHAR vbus_present) {
+    if (!u || !u->acpi_dev) return;
+    NTSTATUS st = OP3_VBUS_NOTIFY_ACPI(u, vbus_present);
+    u->last_notify_status = (ULONG)st;
+    if (NT_SUCCESS(st)) {
+        u->notify_ok++;
+        OP3_VBUS_LOG_DWORD(L"UsbVbusNotifyOk", u->notify_ok);
+    } else {
+        u->notify_err++;
+        OP3_VBUS_LOG_DWORD(L"UsbVbusNotifyErr", u->notify_err);
+    }
+    OP3_VBUS_LOG_DWORD(L"UsbVbusLastNotifySt", u->last_notify_status);
+}
 
 static int op3_vbus_spmi_readb(OP3_USB_VBUS_CTX *u, UCHAR reg, UCHAR *out) {
     volatile ULONG *obs = u->spmi_obsrvr;
@@ -268,6 +355,10 @@ static __attribute__((noinline)) void op3_usb_vbus_pmi_tick(OP3_USB_VBUS_CTX *u)
 
     if (u->fallback_force) {
         (void)op3_vbus_apply_qscratch(u, 1U);
+        if (!u->fallback_notified) {
+            u->fallback_notified = 1U;
+            op3_vbus_notify_acpi(u, 1U);
+        }
         return;
     }
     if (!u->pmi_ok) return;
@@ -281,8 +372,9 @@ static __attribute__((noinline)) void op3_usb_vbus_pmi_tick(OP3_USB_VBUS_CTX *u)
         if (u->err_streak == OP3_VBUS_MAX_ERR_LOG_STREAK) {
             OP3_VBUS_LOG_DWORD(L"UsbVbusSpmiErr", u->spmi_errors);
         }
-        /* Fail-safe: hold the last known-good debounced VBUS state on bus error. */
-        if (u->init_sampled) {
+        /* Fail-safe: hold the last known-good debounced VBUS state on bus error.
+         * Never poke USB3 QSCRATCH when stable_vbus==0 (unplugged / battery idle). */
+        if (u->init_sampled && u->stable_vbus != 0U) {
             (void)op3_vbus_apply_qscratch(u, u->stable_vbus);
         }
         return;
@@ -304,14 +396,18 @@ static __attribute__((noinline)) void op3_usb_vbus_pmi_tick(OP3_USB_VBUS_CTX *u)
         OP3_VBUS_LOG_DWORD(L"UsbVbusLastRt", (ULONG)rt);
         OP3_VBUS_LOG_DWORD(L"UsbVbusLastIn", (ULONG)in_sts);
         (void)op3_vbus_apply_qscratch(u, u->stable_vbus);
+        op3_vbus_notify_acpi(u, u->stable_vbus);
         return;
     }
 
     if (raw_vbus == u->stable_vbus) {
         u->pending_vbus = raw_vbus;
         u->pending_count = 0U;
-        /* Keep QSCRATCH healed if DWC3/filter reset cleared BIT(20) while plugged. */
-        (void)op3_vbus_apply_qscratch(u, u->stable_vbus);
+        /* Keep QSCRATCH healed ONLY while plugged (stable_vbus!=0); never touch USB3
+         * QSCRATCH MMIO while unplugged on battery so USB3 AXI/PHY can sleep safely! */
+        if (u->stable_vbus != 0U) {
+            (void)op3_vbus_apply_qscratch(u, u->stable_vbus);
+        }
         return;
     }
 
@@ -331,6 +427,9 @@ static __attribute__((noinline)) void op3_usb_vbus_pmi_tick(OP3_USB_VBUS_CTX *u)
         OP3_VBUS_LOG_DWORD(L"UsbVbusLastRt", (ULONG)rt);
         OP3_VBUS_LOG_DWORD(L"UsbVbusLastIn", (ULONG)in_sts);
         (void)op3_vbus_apply_qscratch(u, u->stable_vbus);
+        /* Unconditional even when GDSC is off (replug from D3): USBN(1) -> Notify(0x80)
+         * is what wakes UFN0 D3->D0 and powers VDD_USB_30 back on! */
+        op3_vbus_notify_acpi(u, u->stable_vbus);
     }
 }
 
@@ -351,10 +450,11 @@ static __attribute__((noinline)) void op3_vbus_unmap_all(OP3_USB_VBUS_CTX *u) {
 }
 
 /* Called once during IRP_MN_START_DEVICE at PASSIVE_LEVEL. */
-static __attribute__((noinline)) void op3_usb_vbus_pmi_init(OP3_USB_VBUS_CTX *u) {
+static __attribute__((noinline)) void op3_usb_vbus_pmi_init(OP3_USB_VBUS_CTX *u, OP3_VBUS_ACPI_DEV_T *acpi_dev) {
     if (!u) return;
     UCHAR *p = (UCHAR *)u;
     for (ULONG i = 0; i < (ULONG)sizeof(*u); ++i) p[i] = 0U;
+    u->acpi_dev = acpi_dev;
 
     u->gcc = (const volatile ULONG *)OP3_VBUS_MAP_IO(
         OP3_VBUS_GCC_PHYS, OP3_VBUS_GCC_SIZE, OP3_VBUS_PAGE_RO_NOCACHE);
@@ -362,7 +462,9 @@ static __attribute__((noinline)) void op3_usb_vbus_pmi_init(OP3_USB_VBUS_CTX *u)
         OP3_VBUS_QSCRATCH_PHYS, OP3_VBUS_QSCRATCH_SIZE, OP3_VBUS_PAGE_RW_NOCACHE);
     if (!u->gcc || !u->qs) {
         OP3_VBUS_LOG_DWORD(L"UsbVbusPmiChan", 0xEEEE0001U);
+        op3_vbus_notify_acpi(u, 1U);
         op3_vbus_unmap_all(u);
+        u->acpi_dev = 0;
         return;
     }
     u->inited = 1U;
@@ -425,8 +527,10 @@ static __attribute__((noinline)) void op3_usb_vbus_pmi_init(OP3_USB_VBUS_CTX *u)
 static __attribute__((noinline)) void op3_usb_vbus_pmi_stop(OP3_USB_VBUS_CTX *u) {
     if (!u) return;
     op3_vbus_unmap_all(u);
+    u->acpi_dev = 0;
     u->pmi_ok = 0U;
     u->fallback_force = 0U;
+    u->fallback_notified = 0U;
     u->inited = 0U;
 }
 

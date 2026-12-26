@@ -9,7 +9,7 @@ trap 'rm -rf "$BUILD_TMP"' EXIT
 llvm-dlltool -m arm -d ../common/ntoskrnl.def -l "$BUILD_TMP/ntoskrnl.lib"
 llvm-dlltool -m arm -d ../common/hal.def      -l "$BUILD_TMP/hal.lib"
 
-clang --target=thumbv7-pc-windows-msvc -mcpu=cortex-a15 -O2 -ffreestanding -fno-builtin \
+clang --target=thumbv7-pc-windows-msvc -mcpu=cortex-a15 -O2 -falign-functions=16 -ffreestanding -fno-builtin \
   -fno-stack-protector -mno-implicit-float -Wall -Wextra -Werror \
   -c op3fpcwbdi.c -o "$BUILD_TMP/op3fpcwbdi.obj"
 

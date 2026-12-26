@@ -1,0 +1,128 @@
+PEP0: add the "DMPL" resource, and start GIO0 right after PEP0.
+
+--- a/native/bootshim32/op3_qc_platform.asli
++++ b/native/bootshim32/op3_qc_platform.asli
+@@ -269,53 +269,6 @@
+             }
+         }
+ 
+-        Device (GIO0)
+-        {
+-            Name (_HID, "QCOM2405")  // _HID: Hardware ID
+-            Name (_UID, Zero)  // _UID: Unique ID
+-            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+-            {
+-                Name (RBUF, ResourceTemplate ()
+-                {
+-                    Memory32Fixed (ReadWrite,
+-                        0x01010000,         // Address Base
+-                        0x000A0000,         // Address Length
+-                        )
+-                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
+-                    {
+-                        0x000000F0,
+-                    }
+-                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
+-                    {
+-                        0x000000F0,
+-                    }
+-                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
+-                    {
+-                        0x000000F0,
+-                    }
+-                })
+-                Return (RBUF) /* \_SB_.GIO0._CRS.RBUF */
+-            }
+-
+-            Method (OFNI, 0, NotSerialized)
+-            {
+-                Name (RBUF, Buffer (0x02)
+-                {
+-                     0x96, 0x00                                       // ..
+-                })
+-                Return (RBUF) /* \_SB_.GIO0.OFNI.RBUF */
+-            }
+-
+-            Name (GABL, Zero)
+-            Method (_REG, 2, NotSerialized)  // _REG: Region Availability
+-            {
+-                If ((Arg0 == 0x08))
+-                {
+-                    GABL = Arg1
+-                }
+-            }
+-        }
+-
+ #ifndef OP3_QC_STAGE1A
+ 
+         Device (SPMI)
+@@ -579,9 +532,11 @@
+ #ifdef OP3_BLUETOOTH
+                 "DMSB",
+                 "DMWE",
++                "DMPL",
+ #else
+ #ifdef OP3_WIFI_ENABLE
+                 "DMWE",
++                "DMPL",
+ #endif
+ #endif
+ #ifdef OP3_MODEM_ENABLE
+@@ -1403,6 +1358,57 @@
+             }
+         }
+ 
++        Device (GIO0)
++        {
++            Name (_HID, "QCOM2405")  // _HID: Hardware ID
++            Name (_UID, Zero)  // _UID: Unique ID
++            Name (_DEP, Package (0x01)
++            {
++                \_SB.PEP0
++            })
++            Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
++            {
++                Name (RBUF, ResourceTemplate ()
++                {
++                    Memory32Fixed (ReadWrite,
++                        0x01010000,         // Address Base
++                        0x000A0000,         // Address Length
++                        )
++                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
++                    {
++                        0x000000F0,
++                    }
++                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
++                    {
++                        0x000000F0,
++                    }
++                    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
++                    {
++                        0x000000F0,
++                    }
++                })
++                Return (RBUF) /* \_SB_.GIO0._CRS.RBUF */
++            }
++
++            Method (OFNI, 0, NotSerialized)
++            {
++                Name (RBUF, Buffer (0x02)
++                {
++                     0x96, 0x00                                       // ..
++                })
++                Return (RBUF) /* \_SB_.GIO0.OFNI.RBUF */
++            }
++
++            Name (GABL, Zero)
++            Method (_REG, 2, NotSerialized)  // _REG: Region Availability
++            {
++                If ((Arg0 == 0x08))
++                {
++                    GABL = Arg1
++                }
++            }
++        }
++
+ #ifndef OP3_QC_NO_SMMU
+ #ifndef OP3_NO_MMU0
+         Device (MMU0)

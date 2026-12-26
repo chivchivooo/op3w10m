@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Build OnePlus 3 ARM32 WDM HID minidriver (op3touch.sys) — Stage-2 SpbCx I2C8 + Alert Slider Mute
-# Reproduces verified SHA-256: a1ddbc56b216a190a39cab3d8a18c35d4e45d5eb492965fab55d1d4e210945e6
+# Builds op3touch.sys for the OnePlus 3 (ARM32, WDM). Usage: build_op3touch.sh [output.sys]
+# Also writes output.map and output.layout (structure offsets), which the tests need.
 set -euo pipefail
 cd "$(dirname "$0")"
 output="${1:-op3touch.sys}"
+base="${output%.sys}"
 
 BUILD_TMP="$(mktemp -d)"
 trap 'rm -rf "$BUILD_TMP"' EXIT
@@ -15,10 +16,12 @@ llvm-dlltool -m arm -d ../common/hidclass.def -l "$BUILD_TMP/hidclass.lib"
 clang --target=thumbv7-pc-windows-msvc -mcpu=cortex-a15 -O2 -ffreestanding -fno-builtin \
   -fno-stack-protector -mno-implicit-float -Wall -Wextra -Werror \
   -c op3touch.c -o "$BUILD_TMP/op3touch.obj"
+clang --target=thumbv7-pc-windows-msvc -mcpu=cortex-a15 -Xclang -fdump-record-layouts-complete \
+  -fsyntax-only op3touch.c > "$base.layout"
 
 lld-link /machine:arm /subsystem:native,10.00 /driver /entry:DriverEntry \
-  /nodefaultlib /base:0x10000 /align:0x1000 /filealign:0x1000 \
-  /tsaware:no /largeaddressaware /release \
+  /nodefaultlib /base:0x10000 /align:0x1000 /filealign:0x200 \
+  /tsaware:no /largeaddressaware /release "/map:$base.map" \
   "/out:$output" "$BUILD_TMP/op3touch.obj" \
   "$BUILD_TMP/ntoskrnl.lib" "$BUILD_TMP/hal.lib" "$BUILD_TMP/hidclass.lib"
 

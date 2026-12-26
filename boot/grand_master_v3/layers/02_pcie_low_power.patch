@@ -1,0 +1,36 @@
+PCIe root port (Wi-Fi): allow the low power states that standby needs.
+
+--- a/native/bootshim32/op3_wifi.asli
++++ b/native/bootshim32/op3_wifi.asli
+@@ -557,11 +557,10 @@
+ 
+         Device (PCI0)
+         {
+-            Name (_DEP, Package ()  // _DEP: Dependencies
++            Name (_DEP, Package ()  // _DEP: Dependencies (PM01 removed to avoid PMIC/BTH0 boot stall; P0ON/P0OF/PCOM keep PM01)
+             {
+                 \_SB.PEP0,
+-                \_SB.GIO0,
+-                \_SB.PM01
++                \_SB.GIO0
+             })
+             Name (_CCA, Zero)  // _CCA: Cache Coherency Attribute
+             Name (_HID, EisaId ("PNP0A08") /* PCI Express Bus */)  // _HID: Hardware ID
+@@ -818,7 +817,7 @@
+                 Return (Buffer (One) { Zero })
+             }
+ 
+-            Name (_S0W, Zero)  // _S0W: Stay in D0 during S0 (prevents PoFx D0->D3cold race)
++            Name (_S0W, 0x04)  // _S0W: S0 Device Wake State (D3cold for DRIPS + XO/VDD_min)
+             Name (_PR0, Package ()  // _PR0: Power Resources for D0
+             {
+                 \_SB.P0ON,
+@@ -844,7 +843,7 @@
+                 {
+                     \_SB.P0OF
+                 })
+-                Name (_S0W, Zero)  // _S0W: Stay in D0 during S0 (matches PCI0)
++                Name (_S0W, 0x04)  // _S0W: S0 Device Wake State (D3cold, matches PCI0)
+                 Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
+                 {
+                     Name (RBUF, ResourceTemplate ()

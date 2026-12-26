@@ -268,12 +268,23 @@ static const GUID g_guid_fpctzapp = {
     { 0x96U, 0x29U, 0xB5U, 0x01U, 0x03U, 0xB9U, 0x69U, 0xD9U }
 };
 
+/* {6FE69556-704A-47A0-8F24-C28D936FDA47} — GUID_CONSOLE_DISPLAY_STATE (0=Off, 1=On, 2=Dimmed) */
+static const GUID g_guid_console_display_state = {
+    0x6FE69556U, 0x704AU, 0x47A0U,
+    { 0x8FU, 0x24U, 0xC2U, 0x8DU, 0x93U, 0x6FU, 0xDAU, 0x47U }
+};
+
+typedef NTSTATUS (*PPOWER_SETTING_CALLBACK)(const GUID *, PVOID, ULONG, PVOID);
+
 /* ---- Kernel / HAL / HIDCLASS imports ---- */
 __declspec(dllimport) NTSTATUS HidRegisterMinidriver(HID_MINIDRIVER_REGISTRATION *);
 __declspec(dllimport) NTSTATUS IofCallDriver(DEVICE_OBJECT *, IRP *);
 __declspec(dllimport) void     IofCompleteRequest(IRP *, int8_t);
+__declspec(dllimport) BOOLEAN  IoCancelIrp(IRP *);
 __declspec(dllimport) void     PoStartNextPowerIrp(IRP *);
 __declspec(dllimport) NTSTATUS PoCallDriver(DEVICE_OBJECT *, IRP *);
+__declspec(dllimport) NTSTATUS PoRegisterPowerSettingCallback(DEVICE_OBJECT *, const GUID *, PPOWER_SETTING_CALLBACK, PVOID, PVOID *);
+__declspec(dllimport) NTSTATUS PoUnregisterPowerSettingCallback(PVOID);
 __declspec(dllimport) void     IoAcquireCancelSpinLock(KIRQL *);
 __declspec(dllimport) void     IoReleaseCancelSpinLock(KIRQL);
 __declspec(dllimport) NTSTATUS IoGetDeviceInterfaces(const GUID *, DEVICE_OBJECT *, ULONG, WCHAR **);
@@ -282,12 +293,17 @@ __declspec(dllimport) IRP     *IoBuildDeviceIoControlRequest(ULONG, DEVICE_OBJEC
 __declspec(dllimport) IRP     *IoBuildSynchronousFsdRequest(ULONG, DEVICE_OBJECT *, PVOID, ULONG, LONGLONG *, KEVENT *, IO_STATUS_BLOCK *);
 __declspec(dllimport) void     ExFreePool(PVOID);
 __declspec(dllimport) ULONG    ExSetTimerResolution(ULONG, BOOLEAN);
+__declspec(dllimport) NTSTATUS ExCreateCallback(PVOID *, OBJECT_ATTRIBUTES *, BOOLEAN, BOOLEAN);
+__declspec(dllimport) PVOID    ExRegisterCallback(PVOID, void (*)(PVOID, PVOID, PVOID), PVOID);
+__declspec(dllimport) void     ExUnregisterCallback(PVOID);
 __declspec(dllimport) void     KeInitializeSpinLock(KSPIN_LOCK *);
 __declspec(dllimport) KIRQL    KeAcquireSpinLockRaiseToDpc(KSPIN_LOCK *);
 __declspec(dllimport) void     KeReleaseSpinLock(KSPIN_LOCK *, KIRQL);
 __declspec(dllimport) void     KeInitializeEvent(KEVENT *, ULONG, BOOLEAN);
+__declspec(dllimport) void     KeClearEvent(KEVENT *);
 __declspec(dllimport) ULONG    KeSetEvent(KEVENT *, ULONG, BOOLEAN);
 __declspec(dllimport) NTSTATUS KeWaitForSingleObject(PVOID, ULONG, UCHAR, BOOLEAN, LONGLONG *);
+__declspec(dllimport) NTSTATUS KeWaitForMultipleObjects(ULONG, PVOID *, ULONG, ULONG, UCHAR, BOOLEAN, LONGLONG *, PVOID);
 __declspec(dllimport) NTSTATUS KeDelayExecutionThread(UCHAR, BOOLEAN, LONGLONG *);
 __declspec(dllimport) ULONGLONG KeQueryInterruptTime(void);
 __declspec(dllimport) ULONGLONG KeQueryInterruptTimePrecise(ULONGLONG *);
@@ -301,6 +317,12 @@ __declspec(dllimport) NTSTATUS PsTerminateSystemThread(NTSTATUS);
 __declspec(dllimport) NTSTATUS ObReferenceObjectByHandle(HANDLE, ULONG, PVOID, UCHAR, PVOID *, PVOID);
 __declspec(dllimport) void     ObfDereferenceObject(PVOID);
 __declspec(dllimport) NTSTATUS ZwClose(HANDLE);
+__declspec(dllimport) NTSTATUS ZwWaitForSingleObject(HANDLE, BOOLEAN, LONGLONG *);
+__declspec(dllimport) NTSTATUS ZwOpenKey(HANDLE *, ULONG, OBJECT_ATTRIBUTES *);
+__declspec(dllimport) NTSTATUS ZwUpdateWnfStateData(const ULONG *, const void *, ULONG, const GUID *, const void *, ULONG, ULONG);
+__declspec(dllimport) void     KeEnterGuardedRegion(void);
+__declspec(dllimport) void     KeLeaveGuardedRegion(void);
+__declspec(dllimport) int32_t  KeReadStateEvent(KEVENT *);
 __declspec(dllimport) PVOID    MmMapIoSpaceEx(ULONGLONG, ULONG, ULONG);
 __declspec(dllimport) void     MmUnmapIoSpace(PVOID, ULONG);
 __declspec(dllimport) void     KeStallExecutionProcessor(ULONG);
@@ -360,7 +382,7 @@ static inline void mem_zero(void *dst, ULONG n) {
 }
 
 /* ---- Diagnostic breadcrumb to HKLM\SYSTEM\CurrentControlSet\Services\op3touch\Parameters ---- */
-static void reg_log_value(const WCHAR *name, ULONG type, PVOID value, ULONG bytes) {
+static __attribute__((noinline, minsize)) void reg_log_value(const WCHAR *name, ULONG type, PVOID value, ULONG bytes) {
     UNICODE_STRING kpath, vname;
     OBJECT_ATTRIBUTES oa;
     HANDLE hk = 0;
@@ -377,8 +399,60 @@ static void reg_log_value(const WCHAR *name, ULONG type, PVOID value, ULONG byte
     }
 }
 
-static void reg_log_dword(const WCHAR *name, ULONG val) {
+static __attribute__((noinline, minsize)) void reg_log_dword(const WCHAR *name, ULONG val) {
     reg_log_value(name, 4 /* REG_DWORD */, &val, sizeof(val));
+}
+
+/* PnP is serialized and runs at PASSIVE_LEVEL. An explicit kernel handle with
+ * SYNCHRONIZE is the primary lifetime guarantee. Object references, if available,
+ * are an alternative wait path, never a precondition for stopping the worker. */
+typedef struct { HANDLE volatile handle; PVOID object; } OP3_WORKER;
+static __attribute__((noinline,minsize)) NTSTATUS op3_worker_start(OP3_WORKER *w, void (*entry)(PVOID), PVOID ctx) {
+    if(w->handle || w->object)return STATUS_DEVICE_NOT_CONNECTED;
+    OBJECT_ATTRIBUTES oa = {sizeof(oa),0,0,0x200U,0,0}; /* OBJ_KERNEL_HANDLE */
+    HANDLE h=0;PVOID obj=0;
+    NTSTATUS st=PsCreateSystemThread(&h,0x00100000U /* SYNCHRONIZE */, &oa,0,0,entry,ctx);
+    if(!NT_SUCCESS(st))return st;
+    __atomic_store_n(&w->handle,h,__ATOMIC_RELEASE);
+    st=ObReferenceObjectByHandle(h,0x00100000U,0,0,&obj,0);
+    if(NT_SUCCESS(st))w->object=obj;
+    else reg_log_dword(L"WorkerRefRc",(ULONG)st); /* retain h and proceed */
+    return STATUS_SUCCESS;
+}
+/* For both event and worker lifetime: wait only for exact STATUS_SUCCESS,
+ * keep waiting if teardown cannot yet be proved; no callback or stack IRP left behind. */
+static __attribute__((noinline,minsize)) void op3_wait_proven_object(PVOID obj,HANDLE h) {
+    BOOLEAN logged=0;
+    for(;;) {
+        LONGLONG timeout=-20000000LL; /* 2s diagnostics, NOT a deadline to free memory */
+        NTSTATUS st=obj?KeWaitForSingleObject(obj,0,0,0,&timeout):STATUS_DEVICE_NOT_CONNECTED;
+        if(st!=STATUS_SUCCESS && h){timeout=-20000000LL;st=ZwWaitForSingleObject(h,0,&timeout);}
+        if(st==STATUS_SUCCESS)return; /* timeout/abandoned/alerted/error is not proof */
+        if(!logged){logged=1;reg_log_dword(L"LifetimeWaitRc",(ULONG)st);}
+        timeout=-1000000LL;(void)KeDelayExecutionThread(0,0,&timeout); /* avoid spinning on errors */
+    }
+}
+static __attribute__((noinline,minsize)) void op3_worker_join(OP3_WORKER *w) {
+    HANDLE h=w->handle; PVOID obj=w->object;
+    if(!h && !obj)return;
+    op3_wait_proven_object(obj,h);
+    if(obj)ObfDereferenceObject(obj);
+    if(h) {
+        NTSTATUS st=ZwClose(h);
+        if(!NT_SUCCESS(st))reg_log_dword(L"WorkerCloseRc",(ULONG)st);
+    }
+    w->object=0;w->handle=0;
+}
+static inline void op3_wait_proven(KEVENT *ev) { op3_wait_proven_object(ev,0); }
+/* Refuse to release callback context while unregister has not succeeded. */
+static __attribute__((noinline,minsize)) void op3_unreg_power(PVOID *h) {
+    BOOLEAN logged=0;
+    while(*h){
+        NTSTATUS st=PoUnregisterPowerSettingCallback(*h);
+        if(st==STATUS_SUCCESS){*h=0;break;}
+        if(!logged){logged=1;reg_log_dword(L"PowerUnregRc",(ULONG)st);}
+        LONGLONG timeout=-1000000LL;(void)KeDelayExecutionThread(0,0,&timeout);
+    }
 }
 
 /* ---- Sub-pixel HID logical coordinate space (4x = 0.25 px on 1080x1920 panel) ---- */
@@ -478,25 +552,6 @@ static const UCHAR g_key_report_desc[] = {
     0xC0
 };
 
-/* Optional Consumer Control collection for edge-only Alert Slider Mute (0x0C:0xE2).
- * Separate TLC (HID_DEVICE_UP:000C_U:0001 -> input.inf HID_Raw_Inst.NT, Status=0)
- * so buttonconverter.sys (0x01:0x0D) and ACPI0011 volume buttons are untouched,
- * matching REPORT_BYTES (10 B = 1 B Report ID + 9 B payload). */
-static const UCHAR g_consumer_report_desc[] = {
-    0x55, 0x00, 0x65, 0x00,             /* Reset Unit Exponent & Unit */
-    0x35, 0x00, 0x45, 0x00,             /* Reset Physical Min/Max */
-    0x05, 0x0C,                         /* Usage Page (Consumer) */
-    0x09, 0x01,                         /* Usage (Consumer Control) */
-    0xA1, 0x01,                         /* Collection (Application) */
-    0x85, 0x05,                         /*   Report ID (5) */
-    0x15, 0x00, 0x25, 0x01,             /*   Logical Min (0), Max (1) */
-    0x75, 0x01, 0x95, 0x01,             /*   Report Size (1), Count (1) */
-    0x09, 0xE2,                         /*   Usage (Mute, 0xE2) */
-    0x81, 0x02,                         /*   Input (Data, Var, Abs) */
-    0x95, 0x47,                         /*   71 bits padding -> 9 payload bytes (10 B total) */
-    0x81, 0x03,                         /*   Input (Const) */
-    0xC0                                /* End Collection */
-};
 
 /* ---- Shared QUP I2C and Synaptics RMI4 ---- */
 #define QUP_PHYS_DEFAULT  0x075BA000ULL
@@ -563,11 +618,19 @@ static const UCHAR g_consumer_report_desc[] = {
 #define RMI_F01_CTRL0_ACTIVE          (RMI_F01_CTRL0_CONFIGURED | RMI_F01_CTRL0_NOSLEEP_ON)
 #define RMI_F12_REPORT_MODE_MASK      0x07U /* 0 = continuous, 1 = reduced/deadband, 2 = wakeup gesture */
 
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)
 #include "op3_btn_backlight.inc.c"
+#pragma clang attribute pop
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)
 #include "op3_usb_vbus_pmi.inc.c"
+#pragma clang attribute pop
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)
 #include "op3_tristate_slider_pmi.inc.c"
+#pragma clang attribute pop
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)
 #include "op3_spb_s1302.inc.c"
-#include "op3_slider_mute.inc.c"
+#pragma clang attribute pop
+
 
 typedef struct {
     UCHAR  down;
@@ -601,6 +664,11 @@ typedef struct {
     const volatile ULONG *fpc_irq;
     PVOID           fpc_fo;
     DEVICE_OBJECT  *fpc_dev;
+    PVOID           fpc_bio_cb_obj;      /* \Callback\Op3FpcBioActive */
+    PVOID           fpc_bio_cb_reg;      /* ExRegisterCallback handle */
+    volatile ULONG  fpc_bio_active;      /* 1 while op3fpcwbdi.sys owns FPC sensor */
+    volatile ULONGLONG fpc_bio_cooldown_until; /* 1.5 s post-bio Home cooldown */
+    ULONG           fpc_bio_suppress_count;
     ULONG           fpc_state;      /* 0=init, 1=armed, 3=disabled */
     ULONG           fpc_tick;
     ULONG           fpc_tries;
@@ -640,6 +708,8 @@ typedef struct {
     KSPIN_LOCK   lock;
     IRP         *pending_irps[PENDING_IRP_SLOTS];
     ULONG        pending_head, pending_tail;
+    ULONG        pending_outstanding;
+    KEVENT       pending_drained;
     UCHAR        ring[QUEUE_SLOTS][REPORT_BYTES];
     ULONG        ring_head, ring_tail;
     FINGER_STATE prev[MAX_FINGERS];
@@ -653,26 +723,45 @@ typedef struct {
     ULONG        touch_edges, touch_peak, touch_deferrals;
     ULONG        touch_logged_frames;
 
-    /* Polling threads */
+    /* Polling threads & display-off power gating */
     KEVENT  stop_event;
-    PVOID   thread_obj;
-    PVOID   fpc_thread_obj;
+    KEVENT  disp_event;          /* NotificationEvent: signaled while display_on != 0 */
+    PVOID   disp_cb_handle;      /* PoRegisterPowerSettingCallback(GUID_CONSOLE_DISPLAY_STATE) */
+    OP3_WORKER touch_worker;
+    OP3_WORKER fpc_worker;
     volatile ULONG stop_flag;
+    volatile ULONG display_on;   /* 1 = On/Dimmed, 0 = Off */
+    ULONG   disp_sleep_count;
+    ULONG   disp_wake_count;
 
     /* Capacitive navigation button backlight (PMI8994 MPP4, SPMI PPID 0x02A3) */
     OP3_BTN_LED btn_led;
     /* Dynamic USBIN VBUS tracking (PMI8994 usb-chgpth PPID 0x0213, read-only SPMI observer) */
     OP3_USB_VBUS_CTX usb_vbus;
-    /* Tri-state alert slider (PM8994 GPIO 6/4/5, SPMI observer + edge-only HID Mute) */
+    /* Tri-state alert slider (PM8994 GPIO 6/4/5, SPMI observer -> ringer profile) */
     OP3_TRISTATE_SLIDER_CTX slider;
-    OP3_SLIDER_MUTE_CTX     slider_mute;
-    ULONG                   slider_mute_logged;
+    ULONG slider_applied, slider_target, slider_tries;
+
+    volatile ULONG key_pulse;    /* set by the touch thread at a key press */
+    PVOID          motor_file;   /* held while a pulse runs */
+    DEVICE_OBJECT *motor_dev;
+    ULONGLONG      motor_since;
     /* Stage-2 SpbCx (\_SB.I2C8) S1302 client for NFC + capacitive nav key coexistence */
     OP3_SPB_S1302_CTX       s1302_spb;
 
     /* Diagnostics */
     ULONG ioctl_mask;
     ULONG irq_count;
+    ULONG ts_gpio87_cfg;
+    ULONG ts_gpio88_cfg;
+    ULONG ts_gpio125_cfg;
+    ULONG ts_pin_heals;
+    ULONG ts_wake_logged;
+    ULONGLONG       fpc_stuck_since;     /* finger line high, but not from a press we can use */
+    ULONGLONG       fpc_quiet_until;     /* a finger still resting there is not a press */
+    ULONG           fpc_recover_count;
+    ULONG           fpc_retries;
+    ULONGLONG       disp_on_at;
 } OP3_DEV_EXT;
 
 static inline ULONG qrd(volatile ULONG *qup, ULONG off) {
@@ -703,7 +792,7 @@ static void op3_ensure_gcc_branch(volatile ULONG *gcc, ULONG cbcr_off, ULONG rcg
     }
 }
 
-static void op3_ensure_blsp_clocks(OP3_DEV_EXT *d, BOOLEAN need_blsp1) {
+static __attribute__((noinline,minsize)) void op3_ensure_blsp_clocks(OP3_DEV_EXT *d, BOOLEAN need_blsp1) {
     volatile ULONG *gcc = d->gcc;
     if (!gcc) return;
     BOOLEAN want_blsp1 = need_blsp1 || (d->fpc_irq != 0) || (d->tfa_qup != 0);
@@ -713,6 +802,12 @@ static void op3_ensure_blsp_clocks(OP3_DEV_EXT *d, BOOLEAN need_blsp1) {
     ULONG vote = qrd(gcc, GCC_BRANCH_ENA_VOTE);
     if ((vote & want) != want) {
         qwr(gcc, GCC_BRANCH_ENA_VOTE, vote | want);
+        healed = 1;
+    }
+    if ((qrd(gcc, GCC_BLSP2_AHB_CBCR) & 0x80000000U) != 0U) {
+        for (ULONG i = 0; i < 2000U && (qrd(gcc, GCC_BLSP2_AHB_CBCR) & 0x80000000U); ++i) {
+            KeStallExecutionProcessor(1U);
+        }
         healed = 1;
     }
     if ((qrd(gcc, GCC_BLSP2_QUP6_I2C_CBCR) & 0x80000001U) != 1U) {
@@ -859,6 +954,37 @@ static ULONG op3_tlmm_config_pin(ULONG gpio, ULONG cfg, BOOLEAN set_out, ULONG o
     return prev;
 }
 
+static ULONG op3_tlmm_read_pin(ULONG gpio) {
+    volatile ULONG *pin = (volatile ULONG *)MmMapIoSpaceEx(
+        TLMM_BASE_PHYS + ((ULONGLONG)gpio << 12), 0x1000U, PAGE_READWRITE_NOCACHE);
+    if (!pin) return 0xFFFFFFFFU;
+    ULONG cur = pin[0];
+    MmUnmapIoSpace((PVOID)pin, 0x1000U);
+    return cur;
+}
+
+static void op3_heal_touch_pins(OP3_DEV_EXT *d) {
+    if (d->ts_gpio87_cfg != 0U && d->ts_gpio87_cfg != 0xFFFFFFFFU) {
+        if (op3_tlmm_read_pin(87U) != d->ts_gpio87_cfg) {
+            (void)op3_tlmm_config_pin(87U, d->ts_gpio87_cfg, 0, 0);
+            d->ts_pin_heals++;
+        }
+    }
+    if (d->ts_gpio88_cfg != 0U && d->ts_gpio88_cfg != 0xFFFFFFFFU) {
+        if (op3_tlmm_read_pin(88U) != d->ts_gpio88_cfg) {
+            (void)op3_tlmm_config_pin(88U, d->ts_gpio88_cfg, 0, 0);
+            d->ts_pin_heals++;
+        }
+    }
+    if (d->tlmm125 && d->ts_gpio125_cfg != 0U && d->ts_gpio125_cfg != 0xFFFFFFFFU) {
+        if (d->tlmm125[0] != d->ts_gpio125_cfg) {
+            d->tlmm125[0] = d->ts_gpio125_cfg;
+            __asm__ volatile("dsb sy" ::: "memory");
+            d->ts_pin_heals++;
+        }
+    }
+}
+
 static void op3_tfa_config_mi2s_pins(BOOLEAN log_before) {
     ULONG prev58 = op3_tlmm_config_pin(58U, 0xC4U, 0, 0); /* QUAT_MI2S_SCK  (FUNC=1, 8mA) */
     (void)op3_tlmm_config_pin(59U, 0xC4U, 0, 0);         /* QUAT_MI2S_WS   (FUNC=1, 8mA) */
@@ -884,7 +1010,7 @@ static int tfa_read_reg(volatile ULONG *qup, UCHAR reg, USHORT *val) {
     return 0;
 }
 
-static void op3_tfa_init(OP3_DEV_EXT *d) {
+static __attribute__((minsize)) void op3_tfa_init(OP3_DEV_EXT *d) {
     d->tfa_ok = 0;
     d->tfa_tick = 0;
     d->tfa_clks_seen = 0;
@@ -1146,7 +1272,7 @@ static void s3718_program_ctrl8(OP3_DEV_EXT *d) {
     d->sensor_max_y = (rb_y >= 100U) ? rb_y : (OP3_PANEL_HEIGHT - 1U);
 }
 
-static ULONG s3718_configure_active(OP3_DEV_EXT *d) {
+static __attribute__((minsize)) ULONG s3718_configure_active(OP3_DEV_EXT *d) {
     /* Configure F01: Configured=1 | NoSleep=1 (0x84, matching OP3 synaptics_sleep_mode_enable(0))
      * so S3718 never drops from 120 Hz active scan into ~25 Hz doze during slow scrolling,
      * and enable F12 2D touch attention interrupt (bit 2). */
@@ -1283,6 +1409,9 @@ static int s3718_init(OP3_DEV_EXT *d) {
     }
 
     ULONG ctrl20_snap = s3718_configure_active(d);
+    d->ts_gpio87_cfg  = op3_tlmm_read_pin(87U);
+    d->ts_gpio88_cfg  = op3_tlmm_read_pin(88U);
+    d->ts_gpio125_cfg = d->tlmm125 ? d->tlmm125[0] : 0U;
     reg_log_dword(L"F12Data15Reg", d->f12_has_data15 ? (ULONG)(d->f12_data + d->f12_data15_off) : 0U);
     if (d->f12_has_ctrl8) {
         reg_log_dword(L"F12Ctrl08Reg", ((ULONG)d->f12_ctrl8_size << 8) | (ULONG)(d->f12_ctrl + d->f12_ctrl8_off));
@@ -1334,7 +1463,14 @@ static int s1302_read_keys(OP3_DEV_EXT *d, UCHAR *keys) {
 }
 
 /* ---- Cancel routine and report delivery ---- */
-static void op3_cancel_read(DEVICE_OBJECT *fdo, IRP *irp) {
+/* Every queued HID read acquires one rundown unit BEFORE publishing its pointer.
+ * Remove waits for both producer completions and IoCancelIrp callbacks. */
+static __attribute__((noinline,minsize)) void op3_read_done(OP3_DEV_EXT *d) {
+    KIRQL irql=KeAcquireSpinLockRaiseToDpc(&d->lock);
+    if(--d->pending_outstanding==0U)KeSetEvent(&d->pending_drained,0,0);
+    KeReleaseSpinLock(&d->lock,irql);
+}
+static __attribute__((minsize)) void op3_cancel_read(DEVICE_OBJECT *fdo, IRP *irp) {
     HID_DEVICE_EXTENSION *hext = (HID_DEVICE_EXTENSION *)fdo->DeviceExtension;
     OP3_DEV_EXT *d = (OP3_DEV_EXT *)hext->MiniDeviceExtension;
     KIRQL old_irql;
@@ -1349,9 +1485,10 @@ static void op3_cancel_read(DEVICE_OBJECT *fdo, IRP *irp) {
     irp->IoStatus.Status = STATUS_CANCELLED;
     irp->IoStatus.Information = 0;
     IofCompleteRequest(irp, 0);
+    op3_read_done(d);
 }
 
-static IRP *op3_pop_pending_irp_locked(OP3_DEV_EXT *d) {
+static __attribute__((minsize)) IRP *op3_pop_pending_irp_locked(OP3_DEV_EXT *d) {
     while (d->pending_tail != d->pending_head) {
         IRP *irp = d->pending_irps[d->pending_tail];
         d->pending_irps[d->pending_tail] = 0;
@@ -1369,7 +1506,7 @@ static IRP *op3_pop_pending_irp_locked(OP3_DEV_EXT *d) {
     return 0;
 }
 
-static BOOLEAN op3_push_reports(OP3_DEV_EXT *d, const UCHAR reports[][REPORT_BYTES], ULONG count) {
+static __attribute__((minsize)) BOOLEAN op3_push_reports(OP3_DEV_EXT *d, const UCHAR reports[][REPORT_BYTES], ULONG count) {
     KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
     ULONG space = (d->ring_tail - d->ring_head - 1U) & (QUEUE_SLOTS - 1U);
     if (count > space) {
@@ -1410,6 +1547,7 @@ static BOOLEAN op3_push_reports(OP3_DEV_EXT *d, const UCHAR reports[][REPORT_BYT
         irp->IoStatus.Status = STATUS_SUCCESS;
         irp->IoStatus.Information = copy_len;
         IofCompleteRequest(irp, IO_MOUSE_INCREMENT);
+        op3_read_done(d);
     }
     return 1;
 }
@@ -1622,15 +1760,16 @@ static void op3_process_touch(OP3_DEV_EXT *d, BOOLEAN touch_pending) {
     mem_copy(d->prev, cur, sizeof(cur));
 }
 
-static void op3_emit_key_mask(OP3_DEV_EXT *d) {
+static __attribute__((noinline)) void op3_emit_key_mask(OP3_DEV_EXT *d) {
     KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
     UCHAR keys = (UCHAR)((d->s1302_keys | (d->fpc_down ? 0x04U : 0U)) & (UCHAR)d->key_enable);
-    BOOLEAN same = (keys == d->key_last);
+    BOOLEAN same = (keys == d->key_last), pressed = (keys & ~d->key_last) != 0U;
     KeReleaseSpinLock(&d->lock, old_irql);
     if (same) return;
 
     const UCHAR report[1][REPORT_BYTES] = { { 3U, keys } };
     if (op3_push_reports(d, report, 1U)) {
+        if (pressed) d->key_pulse = 1U;
         old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
         d->key_last = keys;
         d->key_seen |= keys;
@@ -1672,10 +1811,16 @@ static void op3_process_navigation(OP3_DEV_EXT *d) {
         KeQueryInterruptTime() >= d->fpc_home_release_at) {
         d->fpc_down = 0;
     } else if (!d->fpc_down && !d->fpc_home_release_at && d->fpc_home_pending) {
+        BOOLEAN take = 0U;
         KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
-        d->fpc_home_pending--;
+        if (!d->fpc_bio_active && d->fpc_home_pending != 0U) {
+            d->fpc_home_pending--;
+            take = 1U;
+        }
         KeReleaseSpinLock(&d->lock, old_irql);
-        d->fpc_down = 1U;
+        if (take) {
+            d->fpc_down = 1U;
+        }
     }
     op3_btn_led_notify_nav(&d->btn_led,
         (UCHAR)((d->s1302_keys | (d->fpc_down ? 0x04U : 0U)) & (UCHAR)d->key_enable),
@@ -1691,24 +1836,68 @@ static void op3_process_navigation(OP3_DEV_EXT *d) {
     }
 }
 
-static void op3_process_slider_mute(OP3_DEV_EXT *d) {
-    BOOLEAN has_pending = 0U;
-    if (!d->slider_mute.down && !d->slider_mute.retry && d->slider_mute.pending_pulses != 0U) {
-        KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
-        if (d->slider_mute.pending_pulses != 0U) {
-            d->slider_mute.pending_pulses--;
-            has_pending = 1U;
-        }
-        KeReleaseSpinLock(&d->lock, old_irql);
+/* Alert slider -> ringer profile. Same three effects as ShellChrome!Shell_SetRingerVibrateState on
+ * 14393.953 (0x10143b70, 0x1007d6ec): RingerOn of the endpoint, RingerVibrateState, then the WNF
+ * notification. Media volume and mute are not touched. Applied once per slider move and once at boot:
+ * a profile chosen by hand in Windows stays until the slider is moved again. */
+#define OP3_SLIDER_CONFIRM_100NS  300000LL      /* 30 ms second look, instead of the next poll */
+#define OP3_SLIDER_MAX_TRIES      240U          /* SOFTWARE hive and WNF are not there yet early in boot */
+/* Existing keys only, relative to root when there is one. */
+static __attribute__((noinline,minsize)) NTSTATUS op3_open_existing(HANDLE *h, HANDLE root, const WCHAR *path) {
+    UNICODE_STRING u;
+    RtlInitUnicodeString(&u, path);
+    OBJECT_ATTRIBUTES oa = { sizeof(oa), root, &u, 0x00000240U /* OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE */, 0, 0 };
+    return ZwOpenKey(h, 0x00000002U /* KEY_SET_VALUE */, &oa);
+}
+static __attribute__((noinline,minsize)) NTSTATUS op3_set_existing(HANDLE root, const WCHAR *path, const WCHAR *name, ULONG val) {
+    UNICODE_STRING u;
+    HANDLE h = 0;
+    NTSTATUS st = op3_open_existing(&h, root, path);
+    if (!NT_SUCCESS(st)) return st;
+    RtlInitUnicodeString(&u, name);
+    st = ZwSetValueKey(h, &u, 0, 4 /* REG_DWORD */, &val, sizeof(val));
+    ZwClose(h);
+    return st;
+}
+static __attribute__((noinline,minsize)) NTSTATUS op3_slider_apply(ULONG pos) {
+    /* One object, one relocation: the file has to stay within its 40960 byte slot. */
+    static const struct {
+        ULONG wnf[2];
+        WCHAR ms[37], sounds[19], state[19], settings[21], ringer_on[9], endpoint[3][13];
+    } k = {
+        { 0xA3BC6C75U, 0x418A063EU },
+        L"\\Registry\\Machine\\Software\\Microsoft", L"EventSounds\\Sounds", L"RingerVibrateState",
+        L"Shell\\SoundsSettings", L"RingerOn", { L"SpeakerPhone", L"Handset", L"WiredHeadset" }
+    };
+    ULONG ring = pos == OP3_SLIDER_POS_NORMAL;
+    ULONG state = (ring << 1) | (pos != OP3_SLIDER_POS_MUTE);        /* 0 silent, 1 vibrate, 3 ring + vibrate */
+    HANDLE ms = 0, snd = 0;
+    NTSTATUS st = op3_open_existing(&ms, 0, k.ms);
+    if (!NT_SUCCESS(st)) return st;
+    st = op3_set_existing(ms, k.sounds, k.state, state);
+    if (NT_SUCCESS(st) && NT_SUCCESS(op3_open_existing(&snd, ms, k.settings))) {
+        for (ULONG i = 0; i < 3U; ++i) (void)op3_set_existing(snd, k.endpoint[i], k.ringer_on, ring);
+        ZwClose(snd);
     }
-    ULONGLONG now = KeQueryInterruptTime();
-    UCHAR val = 0U;
-    if (!op3_slider_mute_next_report(&d->slider_mute, now, has_pending, &val)) {
-        return;
+    ZwClose(ms);
+    return NT_SUCCESS(st) ? ZwUpdateWnfStateData(k.wnf, &state, sizeof(state), 0, 0, 0, 0) : st;
+}
+static __attribute__((noinline,minsize)) void op3_slider_profile_tick(OP3_DEV_EXT *d) {
+    if (d->stop_flag || !__atomic_load_n(&d->fpc_worker.handle, __ATOMIC_ACQUIRE)) return;
+    ULONG pos = op3_tristate_slider_tick(&d->slider);
+    if (pos == 0U && d->slider.pending_count == 1U) {
+        LONGLONG confirm = -OP3_SLIDER_CONFIRM_100NS;
+        (void)KeDelayExecutionThread(0, 0, &confirm);
+        pos = op3_tristate_slider_tick(&d->slider);
     }
-    const UCHAR report[1][REPORT_BYTES] = { { OP3_SLIDER_MUTE_REPORT_ID, val } };
-    BOOLEAN pushed = op3_push_reports(d, report, 1U);
-    (void)op3_slider_mute_commit(&d->slider_mute, now, val, pushed);
+    if (pos == 0U || pos == d->slider_applied) return;               /* mid-slide or bad read: keep the profile */
+    if (pos != d->slider_target) { d->slider_target = pos; d->slider_tries = 0U; }
+    if (d->slider_tries >= OP3_SLIDER_MAX_TRIES) return;
+    NTSTATUS st = op3_slider_apply(pos);
+    if (NT_SUCCESS(st)) d->slider_applied = pos;
+    /* 1..3 = position applied, 0xC....... = why it was given up */
+    if (NT_SUCCESS(st) || ++d->slider_tries == OP3_SLIDER_MAX_TRIES)
+        reg_log_dword(L"SliderApplied", NT_SUCCESS(st) ? pos : (ULONG)st);
 }
 
 static void op3_poll_s1302_spb(OP3_DEV_EXT *d) {
@@ -1805,8 +1994,45 @@ static NTSTATUS op3_fpc_send(OP3_DEV_EXT *d, ULONG cmd, ULONG arg, ULONG *ta_sta
     return st;
 }
 
+static BOOLEAN op3_fpc_is_suppressed(OP3_DEV_EXT *d) {
+    KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
+    ULONG active = d->fpc_bio_active;
+    ULONGLONG until = d->fpc_bio_cooldown_until;
+    KeReleaseSpinLock(&d->lock, old_irql);
+    if (active) return 1U;
+    if (until != 0ULL && KeQueryInterruptTime() < until) return 1U;
+    return 0U;
+}
+
+static void op3_fpc_bio_callback(PVOID ctx, PVOID arg1, PVOID arg2) {
+    (void)arg2;
+    OP3_DEV_EXT *d = (OP3_DEV_EXT *)ctx;
+    if (!d) return;
+    ULONG active = (ULONG)(uintptr_t)arg1;
+    KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
+    if (active) {
+        d->fpc_bio_active = 1U;
+        d->fpc_irq_ready = 0U;
+        d->fpc_home_pending = 0U;
+        d->fpc_bio_suppress_count++;
+    } else {
+        d->fpc_bio_cooldown_until = KeQueryInterruptTime() + 15000000ULL; /* 1.5 s cooldown */
+        d->fpc_irq_ready = 0U;
+        d->fpc_bio_active = 0U;
+    }
+    KeReleaseSpinLock(&d->lock, old_irql);
+}
+
+#include "op3_key_haptics.inc.c"
+
+#define FPC_QUIET 1000000ULL        /* 100 ms: a line that rises so soon after arming is the same finger */
+
 static void op3_poll_fpc(OP3_DEV_EXT *d) {
     if (!d->fpc_irq || d->fpc_state == 3U) return;
+    if (op3_fpc_is_suppressed(d)) {
+        d->fpc_irq_ready = 0U;
+        return;
+    }
     d->fpc_tick++;
 
     if (d->fpc_state == 0U) {
@@ -1864,11 +2090,30 @@ static void op3_poll_fpc(OP3_DEV_EXT *d) {
 
     if (d->fpc_state == 1U) {
         /* Standard wake signals finger-down directly on a rising IRQ. */
+        ULONGLONG now = KeQueryInterruptTime();
         if ((d->fpc_irq[1] & 1U) == 0U) {
-            d->fpc_irq_ready = 1U;
+            d->fpc_stuck_since = 0;
+            if (now >= d->fpc_quiet_until) {
+                d->fpc_irq_ready = 1U;
+                d->fpc_retries = 0U;
+            }
             return;
         }
-        if (!d->fpc_irq_ready) return;
+        if (!d->fpc_irq_ready) {
+            /* The line stays high until the sensor is armed again. If the finger was still there when
+             * Windows Hello or the last press armed it, that has to be repeated, or Home would be dead
+             * from then on: once after 150 ms, when a normal press is over, then twice a second. */
+            if (!d->fpc_stuck_since) d->fpc_stuck_since = now;
+            if (d->display_on && now - d->fpc_stuck_since >= (d->fpc_retries ? 5000000ULL : 1500000ULL)) {
+                ULONG rc = 0xFFU;
+                (void)op3_fpc_send(d, FPC_WAKE_SETUP, 0U, &rc, 0);
+                d->fpc_stuck_since = KeQueryInterruptTime();
+                d->fpc_quiet_until = d->fpc_stuck_since + FPC_QUIET;
+                /* The first one belongs to a normal press; count the others. */
+                if (d->fpc_retries++ && d->fpc_recover_count++ < 16U) reg_log_dword(L"FpcRecover", d->fpc_recover_count);
+            }
+            return;
+        }
         /* Let the shell finish startup before servicing Home in this trial. */
         if (KeQueryInterruptTime() < 350000000ULL) return;
         d->fpc_irq_ready = 0;
@@ -1878,12 +2123,23 @@ static void op3_poll_fpc(OP3_DEV_EXT *d) {
         }
         reg_log_dword(L"FpcIrqSeen", d->fpc_irq_seen);
         reg_log_dword(L"FpcHomeTimeMs", (ULONG)(KeQueryInterruptTime() / 10000ULL));
-        LONGLONG debounce = -3000000LL;
-        KeDelayExecutionThread(0 /* KernelMode */, 0, &debounce);
-        if (d->stop_flag) return;
+        if (KeQueryInterruptTime() - d->disp_on_at < 20000000ULL) {
+            /* Just after the display came on, Windows Hello may be about to take the sensor: this touch is
+             * most likely meant for it. */
+            op3_key_pulse_end(d);
+            LONGLONG wait = -3000000LL;
+            KeDelayExecutionThread(0 /* KernelMode */, 0, &wait);
+        }
+        if (d->stop_flag || op3_fpc_is_suppressed(d)) return;
         ULONG rc = 0xFFU;
         reg_log_dword(L"FpcStage", 7U);
         NTSTATUS st = op3_fpc_send(d, FPC_WAKE_SETUP, 0U, &rc, 0);
+        if (op3_fpc_is_suppressed(d)) {
+            /* Windows Hello acquired the sensor concurrently during this SMC — do NOT disable Home! */
+            d->fpc_irq_ready = 0U;
+            return;
+        }
+        d->fpc_quiet_until = KeQueryInterruptTime() + FPC_QUIET;    /* the finger is most likely still there */
         reg_log_dword(L"FpcRearmRc", NT_SUCCESS(st) ? rc : (ULONG)st);
         if (!NT_SUCCESS(st) || rc != 0U) {
             d->fpc_state = 3U;
@@ -1893,9 +2149,13 @@ static void op3_poll_fpc(OP3_DEV_EXT *d) {
         reg_log_dword(L"FpcRearmCount", ++d->fpc_rearm_count);
         reg_log_dword(L"FpcStage", 2U);
 
-        /* Publish Home only after the sensor transaction has finished. */
+        /* Publish Home only after the sensor transaction has finished and bio is still idle. */
         KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
-        if (d->fpc_home_pending < QUEUE_SLOTS) d->fpc_home_pending++;
+        if (!d->fpc_bio_active &&
+            (d->fpc_bio_cooldown_until == 0ULL || KeQueryInterruptTime() >= d->fpc_bio_cooldown_until) &&
+            d->fpc_home_pending < QUEUE_SLOTS) {
+            d->fpc_home_pending++;
+        }
         KeReleaseSpinLock(&d->lock, old_irql);
         return;
     }
@@ -1909,34 +2169,102 @@ static void op3_poll_fpc(OP3_DEV_EXT *d) {
  * charger peripheral cannot be found it falls back to the old keep-valid mode.
  */
 
+static NTSTATUS op3_disp_power_cb(const GUID *guid, PVOID val, ULONG len, PVOID ctx) {
+    (void)guid;
+    OP3_DEV_EXT *d = (OP3_DEV_EXT *)ctx;
+    if (!d || !val || len < sizeof(ULONG)) return STATUS_SUCCESS;
+    ULONG st = *(const ULONG *)val;
+    ULONG on = (st != 0U) ? 1U : 0U; /* 1=On, 2=Dimmed -> active; 0=Off -> SensorSleep! */
+    ULONG prev = d->display_on;
+    d->display_on = on;
+    __asm__ volatile("dsb sy" ::: "memory");
+    if (on) {
+        KeSetEvent(&d->disp_event, 0, 0);
+    } else {
+        KeClearEvent(&d->disp_event);
+    }
+    if (prev != on) {
+        if (on) {
+            d->disp_on_at = KeQueryInterruptTime();
+            d->disp_wake_count++;
+        }
+        else    d->disp_sleep_count++;
+    }
+    return STATUS_SUCCESS;
+}
+
 static void op3_fpc_thread(PVOID ctx) {
     OP3_DEV_EXT *d = (OP3_DEV_EXT *)ctx;
     /* Pin TrustZone fpctzapp SMC calls to CPU0 so secondary cores never stall. */
     ULONG old_affinity = KeSetSystemAffinityThreadEx(1U);
     reg_log_dword(L"FpcWorkerCpu", KeGetCurrentProcessorNumberEx(0));
-    LONGLONG interval = -80000LL; /* 8 ms relative */
+    LONGLONG interval = -80000LL;         /* 8 ms active cadence */
+    LONGLONG sleep_interval = -30000000LL; /* 3.0 s coarse sleep cadence for VBUS + alert slider */
+    BOOLEAN fpc_sleeping = 0U;
+    ULONG logged_disp_transitions = 0U;
+    PVOID wait_objs[2];
+    wait_objs[0] = &d->stop_event;
+    wait_objs[1] = &d->disp_event;
+
     while (!d->stop_flag) {
+        if (d->display_on == 0U) {
+            if (!fpc_sleeping) {
+                fpc_sleeping = 1U;
+                op3_key_pulse_end(d);
+                d->key_pulse = 0U;
+                /* Put S1302 into SensorSleep and force button LEDs OFF before sleeping! */
+                if (d->key_use_spb) {
+                    (void)op3_spb_s1302_set_sleep(&d->s1302_spb, d->key_f01_ctrl, d->key_f01_data, 1U);
+                } else if (d->key_qup) {
+                    op3_ensure_blsp_clocks(d, 0);
+                    (void)rmi_write_reg(d->key_qup, 0xFFU, 0U);
+                    (void)rmi_write_reg(d->key_qup, (UCHAR)(d->key_f01_ctrl + 1U), 0x00U);
+                    (void)rmi_write_reg(d->key_qup, d->key_f01_ctrl, 0x81U);
+                }
+                if (d->btn_led.ok) {
+                    if (d->btn_led.is_on) {
+                        (void)op3_btn_led_hw_set(&d->btn_led, 0U);
+                        d->btn_led.is_on = 0U;
+                    }
+                    d->btn_led.off_deadline_100ns = 0ULL;
+                }
+            }
+            /* Coarse 3 s VBUS + hardware alert-slider check only (0 TFA/I2C3, 0 FPC/SPI polling!) */
+            op3_usb_vbus_pmi_tick(&d->usb_vbus);
+            op3_slider_profile_tick(d);
+            (void)KeWaitForMultipleObjects(2U, wait_objs, 1U /* WaitAny */, 0U, 0U, 0U, &sleep_interval, 0);
+            continue;
+        }
+        if (fpc_sleeping) {
+            fpc_sleeping = 0U;
+            op3_usb_vbus_pmi_tick(&d->usb_vbus);
+            if (d->key_use_spb) {
+                (void)op3_spb_s1302_set_sleep(&d->s1302_spb, d->key_f01_ctrl, d->key_f01_data, 0U);
+            } else if (d->key_qup) {
+                UCHAR st[2];
+                op3_ensure_blsp_clocks(d, 0);
+                (void)qup_init(d->key_qup);
+                (void)rmi_write_reg(d->key_qup, 0xFFU, 0U);
+                (void)s1302_configure(d, st);
+            }
+            if (logged_disp_transitions < 8U) {
+                logged_disp_transitions++;
+                reg_log_dword(L"DispSleepCount", d->disp_sleep_count);
+                reg_log_dword(L"DispWakeCount", d->disp_wake_count);
+            }
+        }
+
         { static ULONG ut; ULONG u = ut++ & 31U;
           if (u == 0U) op3_usb_vbus_pmi_tick(&d->usb_vbus);
           else if (u == 16U) {
-              op3_tristate_slider_tick(&d->slider);
-              if (op3_slider_mute_on_pos(&d->slider_mute, d->slider.committed, d->slider.stable_pos)) {
-                  KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
-                  if (d->slider_mute.pending_pulses < OP3_SLIDER_MUTE_MAX_PENDING) {
-                      d->slider_mute.pending_pulses++;
-                  }
-                  KeReleaseSpinLock(&d->lock, old_irql);
-              }
+              op3_slider_profile_tick(d);
           } }
-        if (d->slider_mute.pulses_emitted != d->slider_mute_logged) {
-            d->slider_mute_logged = d->slider_mute.pulses_emitted;
-            reg_log_dword(L"SliderMutePulses", d->slider_mute_logged);
-        }
+        op3_key_pulse_tick(d);
         if (d->key_use_spb) {
             op3_poll_s1302_spb(d);
         }
         if (d->btn_led.ok) {
-            BOOLEAN fpc_held = (d->fpc_irq && d->fpc_state == 1U &&
+            BOOLEAN fpc_held = (!op3_fpc_is_suppressed(d) && d->fpc_irq && d->fpc_state == 1U &&
                                 (d->fpc_irq[1] & 1U) != 0U &&
                                 KeQueryInterruptTime() >= 350000000ULL);
             op3_btn_led_tick(&d->btn_led, KeQueryInterruptTime(), fpc_held);
@@ -1954,6 +2282,7 @@ static void op3_fpc_thread(PVOID ctx) {
         }
         KeDelayExecutionThread(0 /* KernelMode */, 0, &interval);
     }
+    op3_key_pulse_end(d);
     KeRevertToUserAffinityThreadEx(old_affinity);
     PsTerminateSystemThread(STATUS_SUCCESS);
 }
@@ -1961,11 +2290,16 @@ static void op3_fpc_thread(PVOID ctx) {
 static void op3_poll_thread(PVOID ctx) {
     OP3_DEV_EXT *d = (OP3_DEV_EXT *)ctx;
     /* Run above normal worker threads so XAML/DWM/audio CPU bursts cannot delay touch across VSync,
-     * and request finest OS clock tick (0.5-1.0 ms) so 120 Hz S3718 samples never beat against 60 Hz DWM. */
+     * and request finest OS clock tick (0.5-1.0 ms) ONLY while display is ON (dropped on screen-off!). */
     (void)KeSetPriorityThread(KeGetCurrentThread(), LOW_REALTIME_PRIORITY);
     (void)ExSetTimerResolution(5000U, 1U);
+    BOOLEAN timer_res_held = 1U;
     LONGLONG interval = -5000LL; /* 0.5 ms relative -> wakes on every 0.5-1.0 ms kernel clock tick */
     ULONG consecutive_active = 0U;
+    PVOID wait_objs[2];
+    wait_objs[0] = &d->stop_event;
+    wait_objs[1] = &d->disp_event;
+
     d->touch_min_x = d->touch_min_y = 0xFFFFU;
     d->touch_max_x = d->touch_max_y = 0;
     d->touch_frames = d->touch_moves = d->touch_lifts = 0;
@@ -1977,6 +2311,71 @@ static void op3_poll_thread(PVOID ctx) {
     op3_log_touch(d);
     reg_log_dword(L"Stage", 5);
     while (!d->stop_flag) {
+        if (d->display_on == 0U) {
+            /* Screen OFF: put S3718AR into SensorSleep, drop 0.5 ms global timer tick, wait at 0 Hz! */
+            op3_ensure_blsp_clocks(d, 0);
+            (void)rmi_write_reg(d->qup, 0xFFU, 0x00U);
+            (void)rmi_write_reg(d->qup, (UCHAR)(d->f01_ctrl + 1U), 0x00U);
+            (void)rmi_write_reg(d->qup, d->f01_ctrl, 0x81U /* Configured | SensorSleep */);
+            mem_zero(d->prev, sizeof(d->prev));
+            d->touch_retry = 0;
+            d->scan_time_valid = 0;
+            consecutive_active = 0U;
+            if (timer_res_held) {
+                (void)ExSetTimerResolution(5000U, 0U);
+                timer_res_held = 0U;
+            }
+            (void)KeWaitForMultipleObjects(2U, wait_objs, 1U /* WaitAny */, 0U, 0U, 0U, 0 /* infinite */, 0);
+            if (d->stop_flag) break;
+            if (d->display_on != 0U) {
+                if (!timer_res_held) {
+                    (void)ExSetTimerResolution(5000U, 1U);
+                    timer_res_held = 1U;
+                }
+                ULONG wake_rc = 0xFFU;
+                ULONG wake_retries = 0U;
+                UCHAR last_c0 = 0U;
+                LONGLONG retry_wait = -100000LL; /* 10 ms backoff */
+                for (ULONG att = 0; att < 8U && !d->stop_flag && d->display_on != 0U; ++att) {
+                    ULONG rate = (att == 4U || att == 5U) ? QUP_I2C_CLK_100KHZ : QUP_I2C_CLK_400KHZ;
+                    wake_retries = att;
+                    op3_heal_touch_pins(d);
+                    op3_ensure_blsp_clocks(d, 0);
+                    if (qup_init_rate(d->qup, rate) != 0) {
+                        wake_rc = 1U;
+                    } else if (rmi_write_reg(d->qup, 0xFFU, 0x00U) != 0) {
+                        wake_rc = 2U;
+                    } else {
+                        (void)s3718_configure_active(d);
+                        UCHAR rb[2] = { 0, 0 };
+                        if (rmi_read_reg(d->qup, d->f01_ctrl, rb, 2U) != 0) {
+                            wake_rc = 3U;
+                        } else {
+                            last_c0 = rb[0];
+                            /* S3718AR F01_CTRL0 reads back 0x04 (NOSLEEP_ON | Normal; bit 7 reads 0). */
+                            if ((rb[0] & 0x07U) == 0x04U && (rb[1] & 0x04U) == 0x04U) {
+                                UCHAR st[2] = { 0, 0 };
+                                (void)rmi_read_reg(d->qup, d->f01_data, st, 2U);
+                                wake_rc = 0U;
+                                break;
+                            }
+                            wake_rc = 4U;
+                        }
+                    }
+                    KeDelayExecutionThread(0 /* KernelMode */, 0, &retry_wait);
+                }
+                if (d->ts_wake_logged < 8U) {
+                    d->ts_wake_logged++;
+                    ULONG packed = (wake_rc & 0xFFU) |
+                                   ((wake_retries & 0xFFU) << 8) |
+                                   ((d->ts_pin_heals & 0xFFU) << 16) |
+                                   ((ULONG)last_c0 << 24);
+                    reg_log_dword(L"WakeSt", packed);
+                }
+            }
+            continue;
+        }
+
         /* TLMM GPIO125 IN_OUT is at offset +4, bit 0 = input level (0 = IRQ asserted) */
         BOOLEAN touch_pending = (d->tlmm125[1] & 1U) == 0U;
         if (touch_pending) {
@@ -1995,9 +2394,6 @@ static void op3_poll_thread(PVOID ctx) {
         if (d->nav_hid_enabled) {
             op3_process_navigation(d);
         }
-        if (d->slider.ok) {
-            op3_process_slider_mute(d);
-        }
         /* Re-sample GPIO125 after reading F01_DATA: normally ATTN is now deasserted (high) so we
          * sleep immediately instead of doing a redundant spin, and cap back-to-back active drains
          * at 2 so a stuck-low IRQ line can never starve lower-priority threads at LOW_REALTIME_PRIORITY. */
@@ -2009,9 +2405,13 @@ static void op3_poll_thread(PVOID ctx) {
             KeDelayExecutionThread(0 /* KernelMode */, 0, &interval);
         }
     }
-    (void)ExSetTimerResolution(5000U, 0U);
+    if (timer_res_held) {
+        (void)ExSetTimerResolution(5000U, 0U);
+    }
     PsTerminateSystemThread(STATUS_SUCCESS);
 }
+
+#include "op3_ufs_wake.inc.c"
 
 /* ---- WDM Dispatch Routines ---- */
 static NTSTATUS op3_create_close(DEVICE_OBJECT *fdo, IRP *irp) {
@@ -2022,7 +2422,7 @@ static NTSTATUS op3_create_close(DEVICE_OBJECT *fdo, IRP *irp) {
     return STATUS_SUCCESS;
 }
 
-static NTSTATUS op3_internal_ioctl(DEVICE_OBJECT *fdo, IRP *irp) {
+static __attribute__((minsize)) NTSTATUS op3_internal_ioctl(DEVICE_OBJECT *fdo, IRP *irp) {
     HID_DEVICE_EXTENSION *hext = (HID_DEVICE_EXTENSION *)fdo->DeviceExtension;
     OP3_DEV_EXT *d = (OP3_DEV_EXT *)hext->MiniDeviceExtension;
     IO_STACK_LOCATION *sl = irp->CurrentStackLocation;
@@ -2046,7 +2446,7 @@ static NTSTATUS op3_internal_ioctl(DEVICE_OBJECT *fdo, IRP *irp) {
             hd.bReportType = 0x22U;
             hd.wReportLength = (USHORT)(sizeof(g_report_desc)
                 + (d->nav_hid_enabled ? sizeof(g_key_report_desc) : 0U)
-                + (d->slider.ok ? sizeof(g_consumer_report_desc) : 0U));
+                );
             mem_copy(irp->UserBuffer, &hd, sizeof(hd));
             info = sizeof(hd);
         }
@@ -2055,8 +2455,7 @@ static NTSTATUS op3_internal_ioctl(DEVICE_OBJECT *fdo, IRP *irp) {
     case IOCTL_HID_GET_REPORT_DESCRIPTOR: {
         d->ioctl_mask |= 2U;
         ULONG key_len = d->nav_hid_enabled ? (ULONG)sizeof(g_key_report_desc) : 0U;
-        ULONG con_len = d->slider.ok ? (ULONG)sizeof(g_consumer_report_desc) : 0U;
-        ULONG descriptor_len = (ULONG)sizeof(g_report_desc) + key_len + con_len;
+        ULONG descriptor_len = (ULONG)sizeof(g_report_desc) + key_len;
         if (out_len < descriptor_len || !irp->UserBuffer) {
             status = STATUS_BUFFER_TOO_SMALL;
         } else {
@@ -2066,9 +2465,6 @@ static NTSTATUS op3_internal_ioctl(DEVICE_OBJECT *fdo, IRP *irp) {
             if (key_len) {
                 mem_copy((UCHAR *)irp->UserBuffer + off, g_key_report_desc, key_len);
                 off += key_len;
-            }
-            if (con_len) {
-                mem_copy((UCHAR *)irp->UserBuffer + off, g_consumer_report_desc, con_len);
             }
             info = descriptor_len;
         }
@@ -2135,6 +2531,10 @@ static NTSTATUS op3_internal_ioctl(DEVICE_OBJECT *fdo, IRP *irp) {
             reg_log_dword(L"IoctlMask", d->ioctl_mask);
         }
         KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
+        if(d->stop_flag) {
+            KeReleaseSpinLock(&d->lock,old_irql);
+            status=STATUS_DEVICE_NOT_CONNECTED;break;
+        }
         if (d->ring_tail != d->ring_head) {
             ULONG copy_len = (out_len < REPORT_BYTES) ? out_len : REPORT_BYTES;
             if (irp->UserBuffer && copy_len > 0) {
@@ -2167,6 +2567,7 @@ static NTSTATUS op3_internal_ioctl(DEVICE_OBJECT *fdo, IRP *irp) {
         }
         irp->CancelRoutine = op3_cancel_read;
         sl->Control |= SL_PENDING_RETURNED;
+        if(d->pending_outstanding++==0U)KeClearEvent(&d->pending_drained);
         d->pending_irps[d->pending_head] = irp;
         d->pending_head = next_head;
         IoReleaseCancelSpinLock(cancel_irql);
@@ -2206,6 +2607,14 @@ static void op3_release_keys(OP3_DEV_EXT *d) {
     op3_spb_s1302_close(&d->s1302_spb);
     d->key_use_spb = 0U;
     d->nav_hid_enabled = 0U;
+    if (d->fpc_bio_cb_reg) {
+        ExUnregisterCallback(d->fpc_bio_cb_reg);
+        d->fpc_bio_cb_reg = 0;
+    }
+    if (d->fpc_bio_cb_obj) {
+        ObfDereferenceObject(d->fpc_bio_cb_obj);
+        d->fpc_bio_cb_obj = 0;
+    }
     if (d->fpc_fo) {
         ObfDereferenceObject(d->fpc_fo);
         d->fpc_fo = 0;
@@ -2234,8 +2643,25 @@ static void op3_start_fpc(OP3_DEV_EXT *d) {
     d->fpc_irq_seen = d->fpc_rearm_count = 0;
     d->fpc_home_pending = 0;
     d->fpc_home_release_at = 0;
+    d->fpc_stuck_since = d->fpc_quiet_until = 0;
+    d->fpc_recover_count = d->fpc_retries = 0;
     d->fpc_down = 0;
     d->fpc_irq_ready = 0;
+    d->fpc_bio_active = 0;
+    d->fpc_bio_cooldown_until = 0;
+    d->fpc_bio_suppress_count = 0;
+    if (!d->fpc_bio_cb_obj) {
+        UNICODE_STRING cb_name;
+        OBJECT_ATTRIBUTES cb_oa;
+        RtlInitUnicodeString(&cb_name, L"\\Callback\\Op3FpcBioActive");
+        mem_zero(&cb_oa, sizeof(cb_oa));
+        cb_oa.Length = (ULONG)sizeof(cb_oa);
+        cb_oa.ObjectName = &cb_name;
+        cb_oa.Attributes = 0x00000050U; /* OBJ_CASE_INSENSITIVE | OBJ_PERMANENT (verified ntoskrnl!0x8387E8) */
+        if (NT_SUCCESS(ExCreateCallback(&d->fpc_bio_cb_obj, &cb_oa, 1U, 1U)) && d->fpc_bio_cb_obj) {
+            d->fpc_bio_cb_reg = ExRegisterCallback(d->fpc_bio_cb_obj, op3_fpc_bio_callback, d);
+        }
+    }
     reg_log_dword(L"FpcStage", 0);
     if (d->fpc_irq) {
         d->nav_hid_enabled = 1U;
@@ -2294,18 +2720,16 @@ static void op3_start_keys(OP3_DEV_EXT *d, ULONG length) {
     }
 }
 
-static __attribute__((aligned(32))) void op3_stop_hw(OP3_DEV_EXT *d) {
-    d->stop_flag = 1;
-    if (d->thread_obj) {
-        KeWaitForSingleObject(d->thread_obj, 0, 0, 0, 0);
-        ObfDereferenceObject(d->thread_obj);
-        d->thread_obj = 0;
-    }
-    if (d->fpc_thread_obj) {
-        KeWaitForSingleObject(d->fpc_thread_obj, 0, 0, 0, 0);
-        ObfDereferenceObject(d->fpc_thread_obj);
-        d->fpc_thread_obj = 0;
-    }
+static __attribute__((aligned(32),minsize)) void op3_stop_hw(OP3_DEV_EXT *d) {
+    KIRQL stop_irql=KeAcquireSpinLockRaiseToDpc(&d->lock);
+    d->stop_flag=1; /* New HID read cannot race the pending drain below. */
+    KeReleaseSpinLock(&d->lock,stop_irql);
+    d->display_on=1U;
+    KeSetEvent(&d->stop_event,0,0);
+    KeSetEvent(&d->disp_event,0,0);
+    op3_unreg_power(&d->disp_cb_handle);
+    op3_worker_join(&d->touch_worker);
+    op3_worker_join(&d->fpc_worker);
     IRP *cancel_irps[PENDING_IRP_SLOTS];
     ULONG n_cancel = 0;
     KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
@@ -2321,11 +2745,17 @@ static __attribute__((aligned(32))) void op3_stop_hw(OP3_DEV_EXT *d) {
         cancel_irps[i]->IoStatus.Status = STATUS_DEVICE_NOT_CONNECTED;
         cancel_irps[i]->IoStatus.Information = 0;
         IofCompleteRequest(cancel_irps[i], 0);
+        op3_read_done(d);
     }
+    op3_wait_proven(&d->pending_drained); /* includes cancelled reads popped but not yet completed */
+    /* Signal is set while the final callback still holds d->lock. Gate closed,
+     * PnP serialized, wait for that final release before freeing shared context. */
+    KIRQL done_irql=KeAcquireSpinLockRaiseToDpc(&d->lock);
+    KeReleaseSpinLock(&d->lock,done_irql);
+    op3_ufs_wake_stop();
     op3_btn_led_stop(&d->btn_led);
     op3_usb_vbus_pmi_stop(&d->usb_vbus); /* after fpc thread join above */
     op3_tristate_slider_stop(&d->slider);
-    mem_zero(&d->slider_mute, sizeof(d->slider_mute));
     op3_release_keys(d);
     if (d->tfa_qup) {
         MmUnmapIoSpace((PVOID)d->tfa_qup, 0x1000U);
@@ -2346,7 +2776,7 @@ static __attribute__((aligned(32))) void op3_stop_hw(OP3_DEV_EXT *d) {
     }
 }
 
-static NTSTATUS op3_pnp(DEVICE_OBJECT *fdo, IRP *irp) {
+static __attribute__((minsize)) NTSTATUS op3_pnp(DEVICE_OBJECT *fdo, IRP *irp) {
     HID_DEVICE_EXTENSION *hext = (HID_DEVICE_EXTENSION *)fdo->DeviceExtension;
     OP3_DEV_EXT *d = (OP3_DEV_EXT *)hext->MiniDeviceExtension;
     IO_STACK_LOCATION *sl = irp->CurrentStackLocation;
@@ -2360,7 +2790,7 @@ static NTSTATUS op3_pnp(DEVICE_OBJECT *fdo, IRP *irp) {
         io_set_completion(irp, op3_sync_complete, &ev);
         NTSTATUS st = IofCallDriver(hext->NextDeviceObject, irp);
         if (st == STATUS_PENDING) {
-            KeWaitForSingleObject(&ev, 0, 0, 0, 0);
+            op3_wait_proven(&ev);
             st = irp->IoStatus.Status;
         }
         if (NT_SUCCESS(st)) {
@@ -2421,24 +2851,25 @@ static NTSTATUS op3_pnp(DEVICE_OBJECT *fdo, IRP *irp) {
                     op3_start_fpc(d);
                     op3_tfa_init(d);
                     op3_btn_led_init(&d->btn_led);
-                    op3_usb_vbus_pmi_init(&d->usb_vbus);
-                    mem_zero(&d->slider_mute, sizeof(d->slider_mute));
-                    d->slider_mute_logged = 0U;
+                    op3_usb_vbus_pmi_init(&d->usb_vbus, hext->NextDeviceObject);
+                    d->slider_applied = d->slider_target = d->slider_tries = 0U;
                     (void)op3_tristate_slider_init(&d->slider);
+                    KIRQL start_irql=KeAcquireSpinLockRaiseToDpc(&d->lock);
                     d->stop_flag = 0;
-                    HANDLE th = 0;
-                    st = PsCreateSystemThread(&th, 0x001FFFFFU, 0, 0, 0, op3_poll_thread, d);
-                    if (NT_SUCCESS(st)) {
-                        ObReferenceObjectByHandle(th, 0x001FFFFFU, 0, 0, &d->thread_obj, 0);
-                        ZwClose(th);
+                    KeReleaseSpinLock(&d->lock,start_irql);
+                    d->display_on = 1U;
+                    KeClearEvent(&d->stop_event);
+                    KeSetEvent(&d->disp_event, 0, 0);
+                    if (!d->disp_cb_handle) {
+                        NTSTATUS dst = PoRegisterPowerSettingCallback(
+                            fdo, &g_guid_console_display_state, op3_disp_power_cb, d, &d->disp_cb_handle);
+                        reg_log_dword(L"DispCbRc", (ULONG)dst);
                     }
+                    st=op3_worker_start(&d->touch_worker,op3_poll_thread,d);
                     if (NT_SUCCESS(st) && (d->fpc_irq || d->tfa_qup || d->btn_led.ok || d->usb_vbus.inited || d->slider.ok || d->key_use_spb)) {
-                        HANDLE fth = 0;
-                        if (NT_SUCCESS(PsCreateSystemThread(&fth, 0x001FFFFFU, 0, 0, 0, op3_fpc_thread, d))) {
-                            ObReferenceObjectByHandle(fth, 0x001FFFFFU, 0, 0, &d->fpc_thread_obj, 0);
-                            ZwClose(fth);
-                        }
+                        st=op3_worker_start(&d->fpc_worker,op3_fpc_thread,d);
                     }
+                    if (NT_SUCCESS(st)) op3_ufs_wake_start(d);
                 } else {
                     st = STATUS_DEVICE_NOT_CONNECTED;
                 }
@@ -2485,6 +2916,10 @@ static NTSTATUS op3_add_device(DRIVER_OBJECT *drv, DEVICE_OBJECT *fdo) {
     d->fdo = fdo;
     KeInitializeSpinLock(&d->lock);
     KeInitializeEvent(&d->stop_event, 0, 0);
+    KeInitializeEvent(&d->pending_drained,0,1);
+    d->stop_flag=1U;
+    KeInitializeEvent(&d->disp_event, 0, 1);
+    d->display_on = 1U;
     fdo->Flags &= ~DO_DEVICE_INITIALIZING;
     reg_log_dword(L"Stage", 2);
     return STATUS_SUCCESS;
@@ -2522,5 +2957,10 @@ NTSTATUS DriverEntry(DRIVER_OBJECT *drv, UNICODE_STRING *reg) {
     hreg.DeviceExtensionSize = sizeof(OP3_DEV_EXT);
     hreg.DevicesArePolled = 0U;
 
-    return HidRegisterMinidriver(&hreg);
+    NTSTATUS st = HidRegisterMinidriver(&hreg);
+    /* storport may still be running one of the UFS hooks (or hold its address) after REMOVE, and nothing
+     * can tell when it is done. So the image stays loaded until shutdown: no DriverUnload, no unload.
+     * After the registration, because hidclass puts its own routine there (hidclass!0x22ca8). */
+    if (NT_SUCCESS(st)) drv->DriverUnload = 0;
+    return st;
 }

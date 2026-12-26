@@ -1,0 +1,60 @@
+Keep the UFS reference clock (LNBBCLK1_A) on in standby. The UFS link sleep in op3touch.sys needs this.
+
+--- a/native/bootshim32/op3_usbfn_pep_scopes.asli
++++ b/native/bootshim32/op3_usbfn_pep_scopes.asli
+@@ -453,7 +453,7 @@
+                             {
+                                 "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
+                                 0x06, 
+-                                Zero, 
++                                One, 
+                                 Zero
+                             }
+                         }, 
+@@ -617,7 +617,7 @@
+                             {
+                                 "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
+                                 0x06, 
+-                                Zero, 
++                                One, 
+                                 Zero
+                             }
+                         }, 
+@@ -791,7 +791,7 @@
+                             {
+                                 "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
+                                 0x06, 
+-                                Zero, 
++                                One, 
+                                 Zero
+                             }
+                         }, 
+@@ -1413,7 +1413,7 @@
+                             {
+                                 "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
+                                 0x06, 
+-                                Zero, 
++                                One, 
+                                 Zero
+                             }
+                         }, 
+@@ -1577,7 +1577,7 @@
+                             {
+                                 "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A", 
+                                 0x06, 
+-                                Zero, 
++                                One, 
+                                 Zero
+                             }
+                         }, 
+--- a/native/bootshim32/op3_wifi_bpcc.asli
++++ b/native/bootshim32/op3_wifi_bpcc.asli
+@@ -324,7 +324,7 @@
+                             {
+                                 "PPP_RESOURCE_ID_CXO_BUFFERS_LNBBCLK1_A",
+                                 0x06,
+-                                Zero,
++                                One,
+                                 Zero
+                             }
+                         },

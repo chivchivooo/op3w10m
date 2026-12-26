@@ -1,0 +1,181 @@
+Modem: bus and memory clock votes while the modem runs.
+
+--- a/native/bootshim32/op3_modem_spcc.asli
++++ b/native/bootshim32/op3_modem_spcc.asli
+@@ -1,12 +1,6 @@
+-// OnePlus 3 (MSM8996) PEP0 SPCC entry for \_SB.AMSS (MPSS Modem Subsystem).
+-// Included inside Scope (\_SB.PEP0) Name (SPCC, Package () { ... }) in
+-// op3_audio_pep_scopes.asli under #ifdef OP3_MODEM_ENABLE.
+-//
+-// Verified 100% against OP3 DTB (op3_dtb00.dts):
+-//   - pm8994_s7  (PPP_RESOURCE_ID_SMPS7_A): status="okay", 0x000C3500 (800,000 uV)
+-//   - pm8994_l12 (PPP_RESOURCE_ID_LDO12_A): status="okay", 0x001B7740 (1,800,000 uV, vdd_pll)
+-//   - /pmic/client/rail_cx, /pmic/client/rail_mx, /clk/ipa (0x1D4C)
+-
++// OnePlus 3 (MSM8996) PEP0 SPCC entry for \_SB.AMSS (MPSS Modem Subsystem) — Modem Bus-DCVS Fix.
++// Adds /clk/dcvs.ena=1 + BIMC/SNOC/PNOC floor votes in PSTATE 0 & PSTATE 1 so RPM dynamic bus/DDR
++// scaling is active and gcc_mss_q6_bimc_axi_clk cannot starve WCDMA VUSS5 Demfront slots.
+                 Package (0x05)
+                 {
+                     "DEVICE",
+@@ -21,7 +15,7 @@
+                             Zero
+                         },
+ 
+-                        Package (0x07)
++                        Package (0x0B)
+                         {
+                             "PSTATE",
+                             Zero,
+@@ -96,10 +90,54 @@
+                                     "/clk/ipa",
+                                     0x1D4C
+                                 }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/dcvs.ena",
++                                    One
++                                }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/bimc",
++                                    0x00085980
++                                }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/snoc",
++                                    0x00030D40
++                                }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/pnoc",
++                                    0x000186A0
++                                }
+                             }
+                         },
+ 
+-                        Package (0x06)
++                        Package (0x0A)
+                         {
+                             "PSTATE",
+                             One,
+@@ -152,10 +190,54 @@
+                                     "/clk/ipa",
+                                     Zero
+                                 }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/dcvs.ena",
++                                    One
++                                }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/bimc",
++                                    0x00085980
++                                }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/snoc",
++                                    0x00030D40
++                                }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/pnoc",
++                                    0x000186A0
++                                }
+                             }
+                         },
+ 
+-                        Package (0x03)
++                        Package (0x06)
+                         {
+                             "PSTATE",
+                             0x02,
+@@ -179,6 +261,39 @@
+                                     Zero,
+                                     Zero
+                                 }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/bimc",
++                                    Zero
++                                }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/snoc",
++                                    Zero
++                                }
++                            },
++
++                            Package (0x02)
++                            {
++                                "REQUIRED_RESOURCE",
++                                Package (0x03)
++                                {
++                                    One,
++                                    "/clk/pnoc",
++                                    Zero
++                                }
+                             }
+                         }
+                     },

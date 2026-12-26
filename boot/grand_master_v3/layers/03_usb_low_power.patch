@@ -1,0 +1,24 @@
+USB controllers: _S0W = 3, so USB does not block standby.
+
+--- a/native/bootshim32/op3_usbfn.asli
++++ b/native/bootshim32/op3_usbfn.asli
+@@ -50,7 +50,7 @@
+             Device (USB0)
+             {
+                 Name (_ADR, Zero)
+-                Name (_S0W, Zero)
++                Name (_S0W, 0x03)
+                 Name (_CRS, ResourceTemplate ()
+                 {
+                     Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )
+@@ -99,8 +99,8 @@
+             Device (UFN0)
+             {
+                 Name (_ADR, One)
+-                // Keep _S0W = Zero so ufxsynopsys never enters S0-idle & masks GIC SPI 163
+-                Name (_S0W, Zero)
++                // Match stock HP Elite x3 _S0W = 0x03 so ufxsynopsys registers PoFx & enters D3 in CS (releases all 6 non-suppressible USB3 clocks -> clears /xo/cxo veto)
++                Name (_S0W, 0x03)
+                 Name (_CRS, ResourceTemplate ()
+                 {
+                     Interrupt (ResourceConsumer, Level, ActiveHigh, Shared, ,, )

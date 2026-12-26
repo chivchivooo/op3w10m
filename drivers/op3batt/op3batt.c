@@ -40,6 +40,7 @@ typedef void    *PVOID;
 typedef void    *HANDLE;
 
 #define STATUS_SUCCESS                  ((NTSTATUS)0x00000000L)
+#define STATUS_WAIT_1                   ((NTSTATUS)0x00000001L)
 #define STATUS_PENDING                  ((NTSTATUS)0x00000103L)
 #define STATUS_UNSUCCESSFUL             ((NTSTATUS)0xC0000001L)
 #define STATUS_NO_SUCH_DEVICE           ((NTSTATUS)0xC000000EL)
@@ -207,6 +208,14 @@ static const OP3B_GUID k_guid_hwn_led = {
     { 0x99U, 0xA5U, 0x62U, 0x05U, 0xCDU, 0xCCU, 0x17U, 0x6AU }
 };
 
+/* {6FE69556-704A-47A0-8F24-C28D936FDA47} — GUID_CONSOLE_DISPLAY_STATE (0=Off, 1=On, 2=Dimmed) */
+static const OP3B_GUID k_guid_console_display_state = {
+    0x6FE69556U, 0x704AU, 0x47A0U,
+    { 0x8FU, 0x24U, 0xC2U, 0x8DU, 0x93U, 0x6FU, 0xDAU, 0x47U }
+};
+
+typedef NTSTATUS (*PPOWER_SETTING_CALLBACK)(const OP3B_GUID *, PVOID, ULONG, PVOID);
+
 /* ---- Kernel / HAL / BATTC imports ---- */
 __declspec(dllimport) NTSTATUS IoCreateDevice(DRIVER_OBJECT *, ULONG, UNICODE_STRING *, ULONG, ULONG, BOOLEAN, DEVICE_OBJECT **);
 __declspec(dllimport) DEVICE_OBJECT *IoAttachDeviceToDeviceStack(DEVICE_OBJECT *, DEVICE_OBJECT *);
@@ -220,12 +229,15 @@ __declspec(dllimport) void     IofCompleteRequest(IRP *, int8_t);
 __declspec(dllimport) void     ExFreePool(PVOID);
 __declspec(dllimport) void     PoStartNextPowerIrp(IRP *);
 __declspec(dllimport) NTSTATUS PoCallDriver(DEVICE_OBJECT *, IRP *);
+__declspec(dllimport) NTSTATUS PoRegisterPowerSettingCallback(DEVICE_OBJECT *, const OP3B_GUID *, PPOWER_SETTING_CALLBACK, PVOID, PVOID *);
+__declspec(dllimport) NTSTATUS PoUnregisterPowerSettingCallback(PVOID);
 __declspec(dllimport) void     KeInitializeSpinLock(KSPIN_LOCK *);
 __declspec(dllimport) KIRQL    KeAcquireSpinLockRaiseToDpc(KSPIN_LOCK *);
 __declspec(dllimport) void     KeReleaseSpinLock(KSPIN_LOCK *, KIRQL);
 __declspec(dllimport) void     KeInitializeEvent(KEVENT *, ULONG, BOOLEAN);
 __declspec(dllimport) ULONG    KeSetEvent(KEVENT *, ULONG, BOOLEAN);
 __declspec(dllimport) NTSTATUS KeWaitForSingleObject(PVOID, ULONG, UCHAR, BOOLEAN, LONGLONG *);
+__declspec(dllimport) NTSTATUS KeWaitForMultipleObjects(ULONG, PVOID *, ULONG, ULONG, UCHAR, BOOLEAN, LONGLONG *, PVOID);
 __declspec(dllimport) NTSTATUS PsCreateSystemThread(HANDLE *, ULONG, PVOID, HANDLE, PVOID, void (*)(PVOID), PVOID);
 __declspec(dllimport) NTSTATUS PsTerminateSystemThread(NTSTATUS);
 __declspec(dllimport) NTSTATUS ObReferenceObjectByHandle(HANDLE, ULONG, PVOID, UCHAR, PVOID *, PVOID);
@@ -252,9 +264,9 @@ __declspec(dllimport) NTSTATUS BatteryClassUnload(PVOID);
 #define OP3B_GCC_BLSP1_QUP6_I2C_RCGR    0x23020U
 #define OP3B_GCC_BRANCH_ENA_VOTE        0x52004U /* bit 17 = BLSP1 AHB */
 
-#define OP3B_TLMM_GPIO27_PHYS           0x0101B000ULL /* GPIO 27 (0x1B000) & GPIO 28 (0x1C000) */
+#define OP3B_TLMM_GPIO27_PHYS           0x0102B000ULL /* pin n is at 0x01010000 + n * 0x1000: GPIO 27 here, GPIO 28 at 0x0102C000 */
 #define OP3B_TLMM_GPIO27_28_SIZE        0x00002000U
-#define OP3B_TLMM_I2C6_CFG              0x0000000CU /* FUNC=3 (blsp_i2c6), 2mA, bias-disable */
+#define OP3B_TLMM_I2C6_CFG              0x0000000FU /* FUNC=3 (blsp_i2c6), 2mA, pull-up: what the stock kernel sets */
 #define OP3B_TLMM_FUNC_MASK             0x0000003CU
 
 #define OP3B_QUP6_PHYS                  0x0757A000ULL /* BLSP1 QUP6 (TI BQ27541 @ 0x55) */
@@ -312,9 +324,6 @@ __declspec(dllimport) NTSTATUS BatteryClassUnload(PVOID);
 #define OP3B_SPMI_REG_PERPH_SUBTYPE     0x05U
 #define OP3B_APID_INVALID               0xFFFFU
 
-#define OP3B_POLL_FAST_MS               1000LL
-#define OP3B_POLL_STEADY_MS             5000LL
-#define OP3B_FAST_POLL_COUNT            3U
 
 /* ---- Inline helpers (explicit loops to prevent clang freestanding memcpy/memset libcalls) ---- */
 static inline void mem_zero(volatile void *dst, ULONG n) {
@@ -447,6 +456,11 @@ typedef struct {
     ULONG           led_updates;
 
     KEVENT          stop_event;
+    KEVENT          disp_event;
+    PVOID           disp_cb_handle;
+    NTSTATUS        disp_cb_rc;
+    volatile ULONG  display_on;
+    ULONG           disp_cb_count;
     PVOID           thread_obj;
     volatile ULONG  stop_flag;
 } OP3B_DEV_EXT;
@@ -508,11 +522,11 @@ static void op3b_ensure_i2c6_pins(OP3B_DEV_EXT *d, BOOLEAN record_before) {
         d->gpio28_before = c28;
     }
     BOOLEAN healed = 0U;
-    if ((c27 & OP3B_TLMM_FUNC_MASK) != OP3B_TLMM_I2C6_CFG) {
+    if ((c27 & OP3B_TLMM_FUNC_MASK) != (OP3B_TLMM_I2C6_CFG & OP3B_TLMM_FUNC_MASK)) {
         mmio_wr(t, 0x0000U, OP3B_TLMM_I2C6_CFG);
         healed = 1U;
     }
-    if ((c28 & OP3B_TLMM_FUNC_MASK) != OP3B_TLMM_I2C6_CFG) {
+    if ((c28 & OP3B_TLMM_FUNC_MASK) != (OP3B_TLMM_I2C6_CFG & OP3B_TLMM_FUNC_MASK)) {
         mmio_wr(t, 0x1000U, OP3B_TLMM_I2C6_CFG);
         healed = 1U;
     }
@@ -908,6 +922,9 @@ static void op3b_log_telemetry(OP3B_DEV_EXT *d, const OP3B_RAW_SAMPLE *raw, cons
     reg_set_dword(hk, L"LedHwnStep",  d->led_hwn_step);
     reg_set_dword(hk, L"LedSpmiRc",   d->led_spmi_rc);
     reg_set_dword(hk, L"LedUpdates",  d->led_updates);
+    reg_set_dword(hk, L"DispCbRc",    (ULONG)d->disp_cb_rc);
+    reg_set_dword(hk, L"DispOn",      d->display_on);
+    reg_set_dword(hk, L"DispCbCount", d->disp_cb_count);
     ZwFlushKey(hk);
     ZwClose(hk);
 }
@@ -1155,18 +1172,79 @@ static void op3b_poll_once(OP3B_DEV_EXT *d, BOOLEAN allow_notify) {
     }
 }
 
+/* PASSIVE_LEVEL display power setting callback (GUID_CONSOLE_DISPLAY_STATE):
+ * Strictly zero I2C/SPMI/registry/locks — updates aligned 32-bit display_on
+ * (single-copy atomic on ARMv7, zero LDREX/STREX) and signals disp_event. */
+static NTSTATUS op3b_disp_power_cb(
+    const OP3B_GUID *setting_guid,
+    PVOID            value,
+    ULONG            value_len,
+    PVOID            ctx)
+{
+    (void)setting_guid;
+    OP3B_DEV_EXT *d = (OP3B_DEV_EXT *)ctx;
+    if (!d || !value || value_len < sizeof(ULONG)) {
+        return STATUS_SUCCESS;
+    }
+    ULONG state = *(const ULONG *)value;
+    d->display_on = (state != 0U) ? 1U : 0U;
+    d->disp_cb_count++;
+    __asm__ volatile("dmb ish" ::: "memory");
+    KeSetEvent(&d->disp_event, 0U, 0U);
+    return STATUS_SUCCESS;
+}
+
+/* Has the cable come or gone since the last full poll? Two looks have to agree. */
+static BOOLEAN op3b_cable_changed(OP3B_DEV_EXT *d) {
+    LONGLONG pause = -300000LL; /* 30 ms */
+    if (!d->obs_misc || !d->last_raw.misc_valid) return 0U;
+    for (ULONG i = 0U; i < 2U; ++i) {
+        UCHAR rt = 0U;
+        if (i != 0U) (void)KeWaitForSingleObject(&d->stop_event, 0U, 0U, 0U, &pause);
+        if (spmi_obs_readb(d->obs_misc, OP3B_REG_INT_RT_STS, &rt) != 0) return 0U;
+        if (((rt ^ d->last_raw.misc_rt_sts) & OP3B_MISC_RT_POWER_OK) == 0U) return 0U;
+    }
+    return 1U;
+}
+
 static void op3b_poll_thread(PVOID ctx) {
     OP3B_DEV_EXT *d = (OP3B_DEV_EXT *)ctx;
-    ULONG ticks = 0U;
+    OP3B_SCHED sched = { 0U, 0 };
+    PVOID wait_objs[2];
+    wait_objs[0] = &d->stop_event;
+    wait_objs[1] = &d->disp_event;
+
     while (!d->stop_flag) {
-        LONGLONG wait_100ns = (ticks < OP3B_FAST_POLL_COUNT)
-            ? -(OP3B_POLL_FAST_MS * 10000LL)
-            : -(OP3B_POLL_STEADY_MS * 10000LL);
-        NTSTATUS ws = KeWaitForSingleObject(&d->stop_event, 0U, 0U, 0U, &wait_100ns);
+        KIRQL old_irql = KeAcquireSpinLockRaiseToDpc(&d->lock);
+        UCHAR ac_online = d->state.ac_online;
+        KeReleaseSpinLock(&d->lock, old_irql);
+
+        int wait_ms = op3b_sched_wait(&sched, d->display_on != 0U ? 1U : 0U, ac_online);
+        LONGLONG wait_100ns = -((LONGLONG)wait_ms * 10000LL);
+        NTSTATUS ws = KeWaitForMultipleObjects(
+            2U,
+            wait_objs,
+            1U /* WaitAny */,
+            0U /* Executive */,
+            0U /* KernelMode */,
+            0U /* Alertable = FALSE */,
+            &wait_100ns,
+            0);
         if (ws == STATUS_SUCCESS || d->stop_flag) {
             break;
         }
-        ticks++;
+        if (ws == STATUS_WAIT_1 && d->display_on == 0U) {
+            /* Display just turned off: loop immediately to enter 60s sleep
+             * (when on battery) without issuing an extra I2C/SPMI poll. */
+            sched.left_ms = 0;
+            continue;
+        }
+        if (ws == STATUS_WAIT_1) {
+            sched.left_ms = 0; /* display just turned on: poll now */
+            sched.ticks++;
+        } else if (!op3b_sched_due(&sched, wait_ms, op3b_cable_changed(d))) {
+            continue;
+        }
         op3b_poll_once(d, 1U);
     }
     (void)PsTerminateSystemThread(STATUS_SUCCESS);
@@ -1231,6 +1309,11 @@ static NTSTATUS op3b_cb_disable_status_notify(PVOID ctx) {
 
 /* ---- Hardware lifecycle (init / teardown) ---- */
 static void op3b_stop_hw(OP3B_DEV_EXT *d) {
+    if (d->disp_cb_handle) {
+        PVOID h = d->disp_cb_handle;
+        d->disp_cb_handle = 0;
+        (void)PoUnregisterPowerSettingCallback(h);
+    }
     d->stop_flag = 1U;
     KeSetEvent(&d->stop_event, 0U, 0U);
     if (d->thread_obj) {
@@ -1312,6 +1395,19 @@ static NTSTATUS op3b_start_hw(OP3B_DEV_EXT *d) {
 
     NTSTATUS bc_st = BatteryClassInitializeDevice(&bmi, &d->class_data);
 
+    /* Register display-off power setting callback (Phase 1 idle hygiene: 5s -> 60s
+     * when display_on==0 && !ac_online; immediate wake on display_on==1 or stop). */
+    d->display_on    = 1U;
+    d->disp_cb_count = 0U;
+    d->disp_cb_handle = 0;
+    KeInitializeEvent(&d->disp_event, 1U /* SynchronizationEvent */, 0U);
+    d->disp_cb_rc = PoRegisterPowerSettingCallback(
+        d->fdo,
+        &k_guid_console_display_state,
+        op3b_disp_power_cb,
+        d,
+        &d->disp_cb_handle);
+
     /* Record init breadcrumbs once */
     HANDLE hk = reg_open_params();
     if (hk) {
@@ -1330,6 +1426,9 @@ static NTSTATUS op3b_start_hw(OP3B_DEV_EXT *d) {
                                              ((ULONG)(d->apid_lpg[0] & 0x3FFU)));
         reg_set_dword(hk, L"LedRgbType",     d->led_rgb_type);
         reg_set_dword(hk, L"BattClassRc",    (ULONG)bc_st);
+        reg_set_dword(hk, L"DispCbRc",       (ULONG)d->disp_cb_rc);
+        reg_set_dword(hk, L"DispOn",         d->display_on);
+        reg_set_dword(hk, L"DispCbCount",    d->disp_cb_count);
         ZwFlushKey(hk);
         ZwClose(hk);
     }
@@ -1475,8 +1574,11 @@ static NTSTATUS op3b_add_device(DRIVER_OBJECT *drv, DEVICE_OBJECT *pdo) {
     d->fdo = fdo;
     d->pdo = pdo;
     d->led_applied_state = OP3B_LED_STATE_UNSET;
+    d->display_on        = 1U;
+    d->disp_cb_rc        = STATUS_NOT_SUPPORTED;
     KeInitializeSpinLock(&d->lock);
     KeInitializeEvent(&d->stop_event, 0U, 0U);
+    KeInitializeEvent(&d->disp_event, 1U /* SynchronizationEvent */, 0U);
     op3b_state_init(&d->state);
 
     d->lower_dev = IoAttachDeviceToDeviceStack(fdo, pdo);

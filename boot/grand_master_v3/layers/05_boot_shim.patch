@@ -1,0 +1,323 @@
+Boot shim: run without the timed reset guard, skip the ResetRuntimeDxe code that fails at runtime,
+keep the BLSP AHB clocks on, and save the bugcheck code to ramoops.
+Needs op3_bc_ramoops.c and op3_bc_ramoops_stub.S.
+
+--- a/native/bootshim32/build_sec_ae0.sh
++++ b/native/bootshim32/build_sec_ae0.sh
+@@ -824,6 +824,12 @@ PY
+         clang "${freestanding_arm[@]}" -mfloat-abi=soft -mfpu=none -c op3_ci_dev.c -o op3_ci_dev.o
+         extra_objects+=(op3_ci_dev.o)
+       fi
++      if [[ ${OP3_BC_RAMOOPS:-0} == 1 ]]; then
++        trace_flags+=(-DOP3_BC_RAMOOPS)
++        clang "${freestanding_arm[@]}" -mfloat-abi=soft -mfpu=none -c op3_bc_ramoops.c -o op3_bc_ramoops.o
++        clang --target=armv7-none-eabi -march=armv7-a -nostdlib -c op3_bc_ramoops_stub.S -o op3_bc_ramoops_stub.o
++        extra_objects+=(op3_bc_ramoops.o op3_bc_ramoops_stub.o)
++      fi
+       if [[ -n ${OP3_DRVPATCH:-} ]]; then
+         [[ $OP3_DRVPATCH == 3 ]] || variant+=-dp${OP3_DRVPATCH}
+         trace_flags+=(-DOP3_DRVPATCH)
+@@ -881,6 +887,9 @@ PY
+         variant+=-gop720
+         trace_flags+=(-DOP3_GOP_720P)
+       fi
++      if [[ ${OP3_GOP_NO_AUTOREFRESH:-0} == 1 ]]; then
++        trace_flags+=(-DOP3_GOP_NO_AUTOREFRESH)
++      fi
+       clang "${freestanding_arm[@]}" "${trace_flags[@]}" -c op3_boot_trace.c -o "op3_boot_trace_$variant.o"
+       extra_objects+=("op3_boot_trace_$variant.o")
+     fi
+--- a/native/bootshim32/op3_boot_trace.c
++++ b/native/bootshim32/op3_boot_trace.c
+@@ -80,10 +80,140 @@ static const char msg_deadline[] EXT_RO = "BOOTARM TIMEOUT";
+ 
+ static uint8_t *boot_services EXT_RW = 0;
+ static start_image_fn native_start EXT_RW = 0;
+-#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD)
++#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD) || defined(OP3_CI_DEV)
+ static exit_boot_services_fn native_exit EXT_RW = 0;
+ #endif
+ static uint32_t images_seen EXT_RW = 0;
++static uint8_t *runtime_services EXT_RW = 0;
++static uint32_t reset_dxe_patched EXT_RW = 0;
++
++/* Exact 10-byte signature at ResetRuntimeDxe.dll RVA 0x2E1A (verified against
++ * uefi_dec_2.bin @ 0x060CBC AND elite-x3-uefi-pciedxe-nol1ss.fd LZMA @ 0x13878):
++ *   2e1a: 480e       ldr   r0, [pc, #0x38]   @ &gBS (RVA 0x77E4)
++ *   2e1c: 6800       ldr   r0, [r0]
++ *   2e1e: b160       cbz   r0, 0x2e3a
++ *   2e20: f8d0 30ac  ldr.w r3, [r0, #0xac]   @ gBS->LocateProtocol (faults at runtime!)
++ */
++static const uint8_t reset_dxe_sig[10] EXT_RO = {
++    0x0EU, 0x48U, 0x00U, 0x68U, 0x60U, 0xB1U, 0xD0U, 0xF8U, 0xACU, 0x30U
++};
++
++EXT void op3_boot_trace_set_rt(uint8_t *rt) {
++    runtime_services = rt;
++}
++
++static EXT uint32_t reset_dxe_mapped_1to1(uint32_t addr, uint32_t write) {
++    uint32_t sctlr, par;
++    __asm__ volatile("mrc p15, 0, %0, c1, c0, 0" : "=r"(sctlr));
++    if ((sctlr & 1U) == 0U) {
++        return 1U;
++    }
++    if (write) {
++        __asm__ volatile("mcr p15, 0, %0, c7, c8, 1\n isb" :: "r"(addr) : "memory");
++    } else {
++        __asm__ volatile("mcr p15, 0, %0, c7, c8, 0\n isb" :: "r"(addr) : "memory");
++    }
++    __asm__ volatile("mrc p15, 0, %0, c7, c4, 0" : "=r"(par));
++    return (par & 1U) == 0U && ((par ^ addr) >> 12) == 0U;
++}
++
++static EXT uint32_t op3_patch_reset_runtime_dxe(void) {
++    if (reset_dxe_patched) {
++        return 1U;
++    }
++    uint8_t *rt = runtime_services;
++    uint32_t rt_addr = (uint32_t)(uintptr_t)rt;
++    if (!rt || rt_addr < 0x80000000U || rt_addr >= 0xFFE00000U ||
++        !reset_dxe_mapped_1to1(rt_addr, 0U) ||
++        !reset_dxe_mapped_1to1(rt_addr + 0x40U, 0U)) {
++        return 0U;
++    }
++    const uint32_t *hdr = (const uint32_t *)rt;
++    if (hdr[0] != 0x544E5552U || hdr[1] != 0x56524553U) { /* "RUNTSERV" */
++        return 0U;
++    }
++    uint32_t reset_fn = *(const uint32_t *)(rt + 0x40U); /* EFI_RUNTIME_SERVICES.ResetSystem */
++    if (!reset_fn || (reset_fn & 1U) == 0U) {
++        return 0U;
++    }
++    uint32_t reset_addr = reset_fn & ~1U;
++    if (reset_addr < 0x80004484U || reset_addr >= 0xFFE00000U) {
++        return 0U;
++    }
++    uint32_t base = reset_addr - 0x4484U;
++    if ((base & 3U) != 0U) {
++        return 0U;
++    }
++    uint32_t patch_addr = base + 0x2E00U;
++    uint32_t sig_addr = base + 0x2E1AU;
++    if (!reset_dxe_mapped_1to1(patch_addr, 1U) ||
++        !reset_dxe_mapped_1to1(sig_addr + 9U, 0U)) {
++        return 0U;
++    }
++    const volatile uint8_t *sig = (const volatile uint8_t *)(uintptr_t)sig_addr;
++    for (uint32_t i = 0; i < 10U; ++i) {
++        if (sig[i] != reset_dxe_sig[i]) {
++            return 0U;
++        }
++    }
++    volatile uint8_t *dst = (volatile uint8_t *)(uintptr_t)patch_addr;
++    /* Confirm exact prologue at base+0x2E00: push {r2..r6,lr}; ldr r0, [pc, #0x48] */
++    if (dst[0] != 0x7CU || dst[1] != 0xB5U || dst[2] != 0x12U || dst[3] != 0x48U) {
++        return 0U;
++    }
++    /* Patch [base + 0x2E00] -> Thumb: movs r0, #0; bx lr (returns NULL to 0x2F6A -> EFI_UNSUPPORTED) */
++    dst[0] = 0x00U;
++    dst[1] = 0x20U;
++    dst[2] = 0x70U;
++    dst[3] = 0x47U;
++    uint32_t line0 = patch_addr & ~63U;
++    uint32_t line1 = (patch_addr + 3U) & ~63U;
++    uint32_t zero = 0U;
++    __asm__ volatile("mcr p15, 0, %0, c7, c14, 1" :: "r"(line0) : "memory");
++    if (line1 != line0) {
++        __asm__ volatile("mcr p15, 0, %0, c7, c14, 1" :: "r"(line1) : "memory");
++    }
++    __asm__ volatile(
++        "dsb sy\n"
++        "mcr p15, 0, %0, c7, c5, 1\n"
++        "mcr p15, 0, %1, c7, c5, 0\n"
++        "mcr p15, 0, %1, c7, c5, 6\n"
++        "dsb sy\n"
++        "isb\n"
++        :: "r"(line0), "r"(zero) : "memory"
++    );
++    reset_dxe_patched = 1U;
++    return 1U;
++}
++
++static EXT __attribute__((noinline)) void op3_enable_blsp_ahb_clocks(void) {
++    /* Ensure BLSP1 AHB (bit 17) & BLSP2 AHB (bit 15) are clocked in hardware before
++     * Windows starts, because UAR2 FSTATE0/1 & I2C8 DSTATE0/3 intentionally omit
++     * toggling gcc_blsp1/2_ahb_clk (keeps op3touch/op3batt MMIO safe AND satisfies
++     * qcpep8996!0x429424/0x428eec XO/C4 balanced-clock validation -> zero 0x14E). */
++    const uint32_t vote_pa = 0x00352004U;
++    const uint32_t cbcr1_pa = 0x00317004U;
++    const uint32_t cbcr2_pa = 0x00325004U;
++    const uint32_t mask = (1U << 15) | (1U << 17);
++    if (!reset_dxe_mapped_1to1(vote_pa, 1U)) {
++        return;
++    }
++    volatile uint32_t *vote = (volatile uint32_t *)(uintptr_t)vote_pa;
++    *vote |= mask;
++    __asm__ volatile("dsb sy" ::: "memory");
++    if (reset_dxe_mapped_1to1(cbcr1_pa, 0U)) {
++        const volatile uint32_t *c1 = (const volatile uint32_t *)(uintptr_t)cbcr1_pa;
++        for (uint32_t i = 0; i < 4000U && (*c1 & 0x80000000U) != 0U; ++i) {
++            __asm__ volatile("nop");
++        }
++    }
++    if (reset_dxe_mapped_1to1(cbcr2_pa, 0U)) {
++        const volatile uint32_t *c2 = (const volatile uint32_t *)(uintptr_t)cbcr2_pa;
++        for (uint32_t i = 0; i < 4000U && (*c2 & 0x80000000U) != 0U; ++i) {
++            __asm__ volatile("nop");
++        }
++    }
++}
+ 
+ extern void op3_boot_trace_card(const char *, uint32_t, uint32_t);
+ extern void op3_boot_trace_reboot(uint32_t seconds) __attribute__((noreturn));
+@@ -247,6 +377,7 @@ static EXT uint32_t trace_start_image(void *handle, uint32_t *exit_size, uint16_
+         op3_boot_trace_reboot(5U);
+     }
+ #endif
++    op3_patch_reset_runtime_dxe();
+     op3_boot_trace_card(msg_start, images_seen, 0);
+     uint32_t status = native_start(handle, exit_size, exit_data);
+ #ifdef OP3_WINDOWS_BOOT
+@@ -262,7 +393,7 @@ static EXT uint32_t trace_start_image(void *handle, uint32_t *exit_size, uint16_
+ #endif
+ }
+ 
+-#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD)
++#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD) || defined(OP3_CI_DEV)
+ #ifdef OP3_WINDOWS_DATA_ALIAS
+ static EXT uint32_t alias_miss_delay(uint32_t status) {
+ #ifdef OP3_WINDOWS_DATA_ALIAS_WIDE
+@@ -323,11 +454,18 @@ static EXT uint32_t trace_exit_boot_services(void *handle, uint32_t map_key) {
+ #endif
+ #endif
+     return status;
+-#elif defined(OP3_WINDOWS_BOOT_GUARD)
++#elif defined(OP3_WINDOWS_BOOT_GUARD) || defined(OP3_CI_DEV)
+ #ifdef OP3_CI_DEV
+     extern uint32_t op3_ci_dev_prepare(const uint8_t *, uint32_t);
+     extern void op3_ci_dev_restore(void);
+     uint32_t ci_site = op3_ci_dev_prepare(boot_services, map_key);
++#ifdef OP3_BC_RAMOOPS
++    extern uint32_t op3_bc_ramoops_prepare(uint32_t nt);
++    extern void op3_bc_ramoops_restore(void);
++    if (ci_site > 0x405C14U) {
++        op3_bc_ramoops_prepare(ci_site - 0x405C14U);
++    }
++#endif
+ #ifdef OP3_BUGCHECK_SHOW
+     extern uint32_t op3_bc_prepare(uint32_t, uint8_t *, const uint8_t *);
+     extern void op3_bc_restore(void);
+@@ -344,6 +482,12 @@ static EXT uint32_t trace_exit_boot_services(void *handle, uint32_t map_key) {
+     extern uint32_t op3_drvpatch_apply(const uint8_t *);
+     extern void op3_drvpatch_restore(void);
+     uint32_t dp_applied = op3_drvpatch_apply(boot_services);
++#endif
++    op3_patch_reset_runtime_dxe();
++    op3_enable_blsp_ahb_clocks();
++#ifdef OP3_GOP_NO_AUTOREFRESH
++    extern void op3_gop_final_kick(void);
++    op3_gop_final_kick();
+ #endif
+     uint32_t status = native_exit(handle,map_key);
+ #ifdef OP3_DRVPATCH
+@@ -359,6 +503,9 @@ static EXT uint32_t trace_exit_boot_services(void *handle, uint32_t map_key) {
+ #ifdef OP3_CI_DEV
+     if (status != 0U) {
+         op3_ci_dev_restore();
++#ifdef OP3_BC_RAMOOPS
++        op3_bc_ramoops_restore();
++#endif
+ #ifdef OP3_BUGCHECK_SHOW
+         op3_bc_restore();
+ #endif
+@@ -369,6 +516,7 @@ static EXT uint32_t trace_exit_boot_services(void *handle, uint32_t map_key) {
+         op3_data_alias_restore();
+     }
+ #endif
++#ifdef OP3_WINDOWS_BOOT_GUARD
+ #if defined(OP3_GUARD_PREBOOT)
+     // The guard is already running before the loader calls this service.
+ #elif defined(OP3_GUARD_RESERVED)
+@@ -389,6 +537,7 @@ static EXT uint32_t trace_exit_boot_services(void *handle, uint32_t map_key) {
+     if (status == 0U && op3_reset_guard_start(120U) != 0) {
+         op3_reset_guard_secondary(4U);
+     }
++#endif
+ #endif
+     return status;
+ #else
+@@ -416,13 +565,13 @@ EXT uint32_t op3_boot_trace_install(uint8_t *bs) {
+         return 0;
+     }
+     native_start = *start;
+-#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD)
++#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD) || defined(OP3_CI_DEV)
+     native_exit = *exit;
+ #endif
+     uint32_t old_crc = header[4];
+     boot_services = bs;
+     *start = trace_start_image;
+-#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD)
++#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD) || defined(OP3_CI_DEV)
+     *exit = trace_exit_boot_services;
+ #endif
+     header[4] = 0;
+@@ -430,7 +579,7 @@ EXT uint32_t op3_boot_trace_install(uint8_t *bs) {
+         return 1;
+     }
+     *start = native_start;
+-#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD)
++#if !defined(OP3_WINDOWS_BOOT) || defined(OP3_WINDOWS_BOOT_GUARD) || defined(OP3_CI_DEV)
+     *exit = native_exit;
+ #endif
+     header[4] = old_crc;
+--- a/native/bootshim32/op3_gop.c
++++ b/native/bootshim32/op3_gop.c
+@@ -410,7 +410,7 @@ static SEC_EXT void gop_ensure_32bpp(void) {
+ #endif
+ 
+     if (flush_mask != 0U) {
+-#ifdef OP3_GUARD_PANEL_KICK
++#if defined(OP3_GUARD_PANEL_KICK) || defined(OP3_GOP_NO_AUTOREFRESH)
+         /* When the reserved CPU panel-kick guard owns CTL0_START, keep PP0 hardware
+          * auto-refresh disabled so manual CTL_START never collides with 60 Hz auto-refresh. */
+         mmio_w32(MDP_PP0_BASE + PP_AUTOREFRESH_CONFIG, 0U);
+@@ -428,7 +428,7 @@ static SEC_EXT void gop_ensure_32bpp(void) {
+             }
+         }
+ 
+-#ifndef OP3_GUARD_PANEL_KICK
++#if !defined(OP3_GUARD_PANEL_KICK) && !defined(OP3_GOP_NO_AUTOREFRESH)
+         /* Arm PP0 hardware auto-refresh (60 Hz) so direct FrameBufferBase writes
+          * keep refreshing the command-mode AMOLED panel even after ExitBootServices. */
+         if ((mmio_r32(MDP_PP0_BASE + PP_TEAR_CHECK_EN) & 1U) == 0U) {
+@@ -700,6 +700,19 @@ SEC_EXT void op3_trace_screen_end(uint32_t rows) {
+ }
+ #endif
+ 
++SEC_EXT void op3_gop_final_kick(void) {
++    if (!g_mdp32_ready || g_autorefresh_on) {
++        return;
++    }
++    gop_clean_rows32(0U, OP3_FB_HEIGHT);
++    gop_wait_pp0_and_kick();
++    for (uint32_t i = 0; i < 0x100000U; i++) {
++        if ((*MDP_INTR_STATUS & MDP_PP0_DONE) != 0U) {
++            break;
++        }
++    }
++}
++
+ SEC_EXT uint32_t op3_gop_entry(void *image_handle, uint8_t *system_table) {
+     (void)image_handle;
+     if (!system_table) {
+@@ -727,6 +740,8 @@ SEC_EXT uint32_t op3_gop_entry(void *image_handle, uint8_t *system_table) {
+     dxe_log_record((st == EFI_SUCCESS) ? msg_gop_ok : msg_gop_fail);
+ #ifdef OP3_BOOT_TRACE
+     if (st == EFI_SUCCESS) {
++        extern void op3_boot_trace_set_rt(uint8_t *rt);
++        op3_boot_trace_set_rt(*(uint8_t **)(system_table + 56U));
+         dxe_log_record(op3_boot_trace_install(g_bs) ? msg_boot_trace : msg_boot_trace_fail);
+     }
+ #endif

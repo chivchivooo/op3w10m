@@ -1,0 +1,76 @@
+USB device mode: cable attach and detach events through TCHP.USBN (called by op3touch.sys).
+
+--- a/native/bootshim32/op3_touch_device.asli
++++ b/native/bootshim32/op3_touch_device.asli
+@@ -30,4 +30,22 @@ Device (TCHP)
+ #endif
+         // TLMM GPIO125 (0x0108D000) is owned by GIO0; op3touch maps it directly (read-only use)
+     })
++#ifdef OP3_USB_PERIPHERAL
++    // Evaluated by op3touch.sys via IOCTL_ACPI_EVAL_METHOD (0x0032C004) on PMI8994 USBIN edges
++    // to deliver native ACPI Attach (0x80) / Detach (0x81) notifications to \_SB.URS0.UFN0.
++    Method (USBN, 1, Serialized)
++    {
++        If (LNotEqual (Arg0, Zero))
++        {
++            Store (One, \_SB.URS0.UFN0.VBST)
++            Notify (\_SB.URS0.UFN0, 0x80)
++        }
++        Else
++        {
++            Store (Zero, \_SB.URS0.UFN0.VBST)
++            Notify (\_SB.URS0.UFN0, 0x81)
++        }
++        Return (Zero)
++    }
++#endif
+ }
+--- a/native/bootshim32/op3_usbfn.asli
++++ b/native/bootshim32/op3_usbfn.asli
+@@ -119,7 +119,15 @@
+                     Zero,
+                     Zero
+                 })
+-                // Retain UFX endpoint-count query (0x20) only; no HP ANX7418 policy.
++                // Latest PMI8994 USBIN VBUS state updated by \_SB.TCHP.USBN (0=detached, 1=attached).
++                Name (VBST, Zero)
++
++                // UFX endpoint-count query (0x20) + native Microsoft USBFN ACPI Attach/Detach notifications.
++                // Binary-verified against ufxsynopsys.sys!0x25588/0x25758/0x14a7c/0x14c84:
++                //   - {732b85d5-b7a7-4a1b-9ba0-4bbd00ffd511} Rev 1:
++                //       Func 0 -> 0x23 (bits 0,1,5: Func 0/1/5 only; bits 2..4,6 = 0 so QcUsbFnSsFilter port detect stays active)
++                //       Func 1 -> 0x01 (sets ctx+0x112=1: registers ACPI_INTERFACE_STANDARD2 Notify 0x80/0x81, skips always-attached)
++                //       Func 5 -> initial attach query on D0Entry/resume: emits Notify(0x80) iff VBST != 0, returns Zero (Count=1).
+                 Method (_DSM, 4, NotSerialized)
+                 {
+                     If (LEqual (Arg0, ToUUID ("fe56cfeb-49d5-4378-a8a2-2978dbe54ad2")))
+@@ -137,6 +145,29 @@
+                             Return (0x20)
+                         }
+                     }
++                    If (LEqual (Arg0, ToUUID ("732b85d5-b7a7-4a1b-9ba0-4bbd00ffd511")))
++                    {
++                        If (LEqual (Arg2, Zero))
++                        {
++                            If (LEqual (Arg1, One))
++                            {
++                                Return (Buffer (One) { 0x23 })
++                            }
++                            Return (Buffer (One) { 0x01 })
++                        }
++                        If (LAnd (LEqual (Arg1, One), LEqual (Arg2, One)))
++                        {
++                            Return (One)
++                        }
++                        If (LAnd (LEqual (Arg1, One), LEqual (Arg2, 0x05)))
++                        {
++                            If (LNotEqual (VBST, Zero))
++                            {
++                                Notify (\_SB.URS0.UFN0, 0x80)
++                            }
++                            Return (Zero)
++                        }
++                    }
+                     Return (Buffer (One) { 0x00 })
+                 }
+ 

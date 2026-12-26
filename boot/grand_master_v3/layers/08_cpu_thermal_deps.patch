@@ -1,0 +1,83 @@
+Device (TZ0), and all four CPUs declared after PEP0 with _DEP on PEP0 and TZ0.
+
+--- a/native/bootshim32/op3_minimal_dsdt.asl
++++ b/native/bootshim32/op3_minimal_dsdt.asl
+@@ -2,10 +2,33 @@ DefinitionBlock ("", "DSDT", 2, "ONEPLS", "OP3MIN", 1)
+ {
+     Scope (\_SB)
+     {
++#ifdef OP3_UFS_IN_DSDT
++#include "op3_ufs_device.asli"
++#endif
++#ifdef OP3_TOUCH_ENABLE
++#include "op3_touch_device.asli"
++#endif
++#ifdef OP3_QC_PLATFORM_ENABLE
++#include "op3_qc_platform.asli"
++        Device (TZ0)
++        {
++            Name (_HID, "QCOM24AD")
++            Name (_UID, Zero)
++            Name (_DEP, Package (0x01)
++            {
++                \_SB.PEP0
++            })
++        }
++
+         Device (CPU0)
+         {
+             Name (_HID, "ACPI0007")
+             Name (_UID, Zero)
++            Name (_DEP, Package (0x02)
++            {
++                \_SB.PEP0,
++                \_SB.TZ0
++            })
+         }
+ 
+ #ifndef OP3_DECLARE_BOOT_CPU_ONLY
+@@ -13,29 +36,36 @@ DefinitionBlock ("", "DSDT", 2, "ONEPLS", "OP3MIN", 1)
+         {
+             Name (_HID, "ACPI0007")
+             Name (_UID, One)
++            Name (_DEP, Package (0x02)
++            {
++                \_SB.PEP0,
++                \_SB.TZ0
++            })
+         }
+ 
+         Device (CPU2)
+         {
+             Name (_HID, "ACPI0007")
+             Name (_UID, 2)
++            Name (_DEP, Package (0x02)
++            {
++                \_SB.PEP0,
++                \_SB.TZ0
++            })
+         }
+ #ifdef OP3_DECLARE_CPU3
+         Device (CPU3)
+         {
+             Name (_HID, "ACPI0007")
+             Name (_UID, 3)
++            Name (_DEP, Package (0x02)
++            {
++                \_SB.PEP0,
++                \_SB.TZ0
++            })
+         }
+ #endif
+ #endif
+-#ifdef OP3_UFS_IN_DSDT
+-#include "op3_ufs_device.asli"
+-#endif
+-#ifdef OP3_TOUCH_ENABLE
+-#include "op3_touch_device.asli"
+-#endif
+-#ifdef OP3_QC_PLATFORM_ENABLE
+-#include "op3_qc_platform.asli"
+ #ifdef OP3_GPU_ENABLE
+ #include "op3_gpu0.asli"
+ #endif

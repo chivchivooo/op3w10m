@@ -28,6 +28,7 @@ Uses hivedit.py via HIVEDIT_DIR or tools/ (zero hive growth,
 exact NTFS-size preservation, 2-pass bit-identical idempotent, valid regf header checksum).
 """
 import argparse, hashlib, os, shutil, struct, sys, time
+from pathlib import Path
 
 sys.path.insert(0, __import__("os").environ.get("HIVEDIT_DIR", str(Path(__file__).resolve().parents[2] / "tools")))
 from hivedit import Hive, BASE, REG_DWORD, REG_SZ

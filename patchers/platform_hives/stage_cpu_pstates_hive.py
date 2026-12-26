@@ -40,6 +40,7 @@ import os
 import shutil
 import struct
 import sys
+from pathlib import Path
 
 sys.path.insert(0, __import__("os").environ.get("HIVEDIT_DIR", str(Path(__file__).resolve().parents[2] / "tools")))
 from hivedit import Hive, BASE, REG_DWORD

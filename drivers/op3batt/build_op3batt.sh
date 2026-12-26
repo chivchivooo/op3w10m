@@ -11,13 +11,13 @@ llvm-dlltool -m arm -d ../common/battc.def    -l "$BUILD_TMP/battc.lib"
 llvm-dlltool -m arm -d ../common/ntoskrnl.def -l "$BUILD_TMP/ntoskrnl.lib"
 llvm-dlltool -m arm -d ../common/hal.def      -l "$BUILD_TMP/hal.lib"
 
-clang --target=thumbv7-pc-windows-msvc -mcpu=cortex-a15 -O2 -ffreestanding -fno-builtin \
+clang --target=thumbv7-pc-windows-msvc -mcpu=cortex-a15 -O2 -falign-functions=16 -ffreestanding -fno-builtin \
   -fno-stack-protector -mno-implicit-float -Wall -Wextra -Werror \
   -c op3batt.c -o "$BUILD_TMP/op3batt.obj"
 
 lld-link /machine:arm /subsystem:native,10.00 /driver /driver:wdm /entry:DriverEntry \
   /nodefaultlib /base:0x10000 /align:0x1000 /filealign:0x1000 \
-  /tsaware:no /largeaddressaware /release \
+  /timestamp:1798243200 /tsaware:no /largeaddressaware /release \
   "/out:$output" "$BUILD_TMP/op3batt.obj" \
   "$BUILD_TMP/ntoskrnl.lib" "$BUILD_TMP/hal.lib" "$BUILD_TMP/battc.lib"
 

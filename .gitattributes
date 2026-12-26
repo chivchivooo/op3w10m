@@ -7,3 +7,5 @@
 *.conf  text eol=lf
 *.hex   text eol=lf
 *.ps1   text eol=crlf
+# v3 layer files are checked by SHA-256
+boot/grand_master_v3/layers/* -text

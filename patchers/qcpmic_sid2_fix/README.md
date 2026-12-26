@@ -62,14 +62,14 @@ LF-only POSIX `sh` stager (`sh -n` + `MOCK_NO_MOUNT=1` install, idempotent re-ru
 
 ```sh
 # Push to TWRP /tmp:
-adb -s <OP3_SERIAL> push qcpmic8996.pmi8994_sid2.sys /tmp/qcpmic8996.pmi8994_sid2.sys
-adb -s <OP3_SERIAL> push stage_qcpmic_sid2.sh /tmp/stage_qcpmic_sid2.sh
+adb push qcpmic8996.pmi8994_sid2.sys /tmp/qcpmic8996.pmi8994_sid2.sys
+adb push stage_qcpmic_sid2.sh /tmp/stage_qcpmic_sid2.sh
 
 # Install (expects QCPMIC_SID2_RO_VERIFIED_PASS + BOTH_UNMOUNTED_CLEAN):
-adb -s <OP3_SERIAL> shell sh /tmp/stage_qcpmic_sid2.sh
+adb shell sh /tmp/stage_qcpmic_sid2.sh
 
 # Rollback (expects QCPMIC_SID2_ROLLBACK_RO_VERIFIED_PASS + BOTH_UNMOUNTED_CLEAN):
-adb -s <OP3_SERIAL> shell sh /tmp/stage_qcpmic_sid2.sh --rollback
+adb shell sh /tmp/stage_qcpmic_sid2.sh --rollback
 ```
 
 ## 6. Deliverables

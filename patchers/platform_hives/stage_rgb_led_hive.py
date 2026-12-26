@@ -19,6 +19,7 @@ This patch cleanly populates the OS/UI/CSP policy keys; full runtime notificatio
 also requires that inbox COM server binary (or a native HWN0 client via op3_hwn_ioctl_spec.h).
 """
 import argparse, hashlib, os, shutil, struct, sys
+from pathlib import Path
 
 sys.path.insert(0, __import__("os").environ.get("HIVEDIT_DIR", str(Path(__file__).resolve().parents[2] / "tools")))
 import hivedit

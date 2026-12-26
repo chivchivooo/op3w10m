@@ -9,7 +9,7 @@ set -euo pipefail
 
 FFU_EXTRACT_DIR="${FFU_EXTRACT_DIR:?Set FFU_EXTRACT_DIR to extracted HP Elite x3 FFU directory (containing EFIESP, PLAT, MMOS)}"
 OUT_DIR="${OUT_DIR:-./out}"
-TARGET_DISK_GUID="${TARGET_DISK_GUID:?Set TARGET_DISK_GUID to your OnePlus 3 sda GPT DiskGUID (e.g. from sgdisk -p /dev/block/sda)}"
+TARGET_DISK_GUID="${TARGET_DISK_GUID:?Set TARGET_DISK_GUID to your OnePlus 3 sda GPT DiskGUID (printed by tools/make_op3_w10m_gpt.py)}"
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT

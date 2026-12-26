@@ -39,8 +39,8 @@ Native ARM32 Windows 10 Mobile (`10.0.14393.953`) WDM Battery Miniclass Driver f
   - `GCC_BLSP1_AHB_CBCR = 0x17004`, `GCC_BLSP1_QUP6_I2C_APPS_CBCR = 0x23008`, `GCC_BLSP1_QUP6_I2C_APPS_CMD_RCGR = 0x23020`
   - Every QUP6 MMIO access is gated by checking `CLK_OFF (bit 31) == 0` on BOTH `BLSP1_AHB_CBCR` and `QUP6_I2C_CBCR`.
 - **TLMM Pins** (verified from MSM8996 `pinctrl-msm8996.c`):
-  - `GPIO 27` (`0x0101B000`): `blsp_i2c6_sda` (`FUNC=3`, `0x0C`, 2mA, bias-disable)
-  - `GPIO 28` (`0x0101C000`): `blsp_i2c6_scl` (`FUNC=3`, `0x0C`, 2mA, bias-disable)
+  - `GPIO 27` (`0x0102B000`): `blsp_i2c6_sda` (`FUNC=3`, `0x0F`, 2mA, pull-up)
+  - `GPIO 28` (`0x0102C000`): `blsp_i2c6_scl` (`FUNC=3`, `0x0F`, 2mA, pull-up)
   - Initial `Gpio27Before`/`Gpio28Before` recorded on startup; self-healed before I2C reads if anything alters mux (`PinHeals`).
 - **Strictly Read-Only Standard Commands (`0x55`, 100 kHz, `>=150 us` `t_BUF`)**:
   - `0x06` `Temperature` (`0.1 K`), `0x08` `Voltage` (`mV`, valid `2500..4600`), `0x0A` `Flags` (`DSG`/`FC`), `0x10` `RemainingCapacity` (`mAh`), `0x12` `FullChargeCapacity` (`mAh`, valid `500..6000`), `0x14` `AverageCurrent` (signed `int16 mA`, `+` chg / `-` dsg, valid `±8000`), `0x2A` `CycleCount`, `0x2C` `StateOfCharge` (`0..100 %`), `0x3C` `DesignCapacity` (`mAh`, fallback `3000 mAh` = `11550 mWh`).
@@ -76,7 +76,11 @@ Native ARM32 Windows 10 Mobile (`10.0.14393.953`) WDM Battery Miniclass Driver f
   - **Unplugged (`!ac_online`) or driver stop/remove**: All 3 channels OFF cleanly via active path.
   - Inactive channels are ALWAYS turned OFF before the active channel is turned ON (zero dual-color flash).
 
-### 2.4 Diagnostic Breadcrumbs (`HKLM\SYSTEM\CurrentControlSet\Services\op3batt\Parameters`)
+### 2.4 Polling
+- Full poll (gauge and charger): every 5 s, every 60 s on battery with the display off, every 1 s three times after the start and after the cable came or went.
+- In between only the cable (`0x21610` bit 0, one register read): every 0.3 s, every 3 s on battery with the display off. A change starts a full poll at once, so Windows and the LED follow the cable quickly.
+
+### 2.5 Diagnostic Breadcrumbs (`HKLM\SYSTEM\CurrentControlSet\Services\op3batt\Parameters`)
 - Zero steady-state `ZwFlushKey` spam: writes only on init (`Stage=1/2/3`, `ClkBlsp1Before`, `Gpio27Before`, `Gpio28Before`, `QupInitRc`, `PmiChgrApid`, `PmiBatIfApid`, `PmiMiscApid`, `PmiFgApid`, `LedRgbApid`, `LedLpgApids`, `LedRgbType`, `BattClassRc`), on actual `PowerState` / `Soc` / `Source` transitions, and on LED transitions (`LedState`, `LedMode`, `LedRc`, `LedHwnRc`, `LedHwnStep`, `LedSpmiRc`, `LedUpdates`, capped at 64 updates).
 
 ---
@@ -97,19 +101,19 @@ Native ARM32 Windows 10 Mobile (`10.0.14393.953`) WDM Battery Miniclass Driver f
 
 ### Fast Upgrade (v2 -> v3 on existing Run 120–131 MainOS where `op3batt` is already registered — ZERO `SYSTEM` hive touch!)
 ```powershell
-adb -s <OP3_SERIAL> push drivers/op3batt/op3batt.sys /tmp/op3batt.sys
-adb -s <OP3_SERIAL> push drivers/op3batt/stage_op3batt.sh /tmp/stage_op3batt.sh
-adb -s <OP3_SERIAL> shell "sh /tmp/stage_op3batt.sh --driver-only"
+adb push drivers/op3batt/op3batt.sys /tmp/op3batt.sys
+adb push drivers/op3batt/stage_op3batt.sh /tmp/stage_op3batt.sh
+adb shell "sh /tmp/stage_op3batt.sh --driver-only"
 ```
 Expected output: `OP3BATT_DRIVER_ONLY_OK sys=b651a62e397f7feaccf5257c1dcf515be499c1bb6af85f4033577e097472d09d` (WOF-safe `.tmp`+`mv`, RO SHA-256 verified, leaves `sda16` cleanly unmounted and `SYSTEM` hive 100% untouched).
 
 ### Full Fresh Install (if `op3batt` is not yet in `SYSTEM`)
 ```powershell
 python drivers/op3batt/stage_op3batt_hive.py patch <SYSTEM.replayed> <SYSTEM.op3batt>
-adb -s <OP3_SERIAL> push drivers/op3batt/op3batt.sys /tmp/op3batt.sys
-adb -s <OP3_SERIAL> push <SYSTEM.op3batt> /tmp/SYSTEM.op3batt
-adb -s <OP3_SERIAL> push drivers/op3batt/stage_op3batt.sh /tmp/stage_op3batt.sh
-adb -s <OP3_SERIAL> shell "sh /tmp/stage_op3batt.sh"
+adb push drivers/op3batt/op3batt.sys /tmp/op3batt.sys
+adb push <SYSTEM.op3batt> /tmp/SYSTEM.op3batt
+adb push drivers/op3batt/stage_op3batt.sh /tmp/stage_op3batt.sh
+adb shell "sh /tmp/stage_op3batt.sh"
 ```
 Expected output: `OP3BATT_STAGE_OK sys=b651a62e... hive=... inode=...`.
 
@@ -122,6 +126,6 @@ Expected output: `OP3BATT_STAGE_OK sys=b651a62e... hive=... inode=...`.
 
 ### Instant Rollback (inside TWRP 3.7.0)
 ```powershell
-adb -s <OP3_SERIAL> shell "sh /tmp/stage_op3batt.sh --rollback"
+adb shell "sh /tmp/stage_op3batt.sh --rollback"
 ```
 Restores `SYSTEM.pre_op3batt` strictly in-place (preserving NTFS inode & SD) and removes `Windows\System32\Drivers\op3batt.sys`.

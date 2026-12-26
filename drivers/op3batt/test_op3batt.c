@@ -568,6 +568,34 @@ static void test_spmi_direct_rgb_led_fallback(void) {
     assert(regs[OP3B_SPMI_DEV_RGB_LED][OP3B_RGB_REG_EN_CTL]       == 0x05U); /* all 3 RGB bits clear */
 }
 
+static int s_wait_total(OP3B_SCHED *s, OP3B_BOOLEAN disp, OP3B_BOOLEAN ac, int *looks) {
+    int t = 0;
+    *looks = 0;
+    for (;;) {
+        int w = op3b_sched_wait(s, disp, ac);
+        assert(w > 0);
+        t += w;
+        ++*looks;
+        if (op3b_sched_due(s, w, 0U)) return t;
+    }
+}
+
+static void test_poll_schedule(void) {
+    OP3B_SCHED s = { 0U, 0 };
+    int looks;
+    for (int i = 0; i < 3; ++i) assert(s_wait_total(&s, 1U, 0U, &looks) == 1000 && looks == 4);
+    assert(s_wait_total(&s, 1U, 0U, &looks) == 5000 && looks == 17);        /* the full poll stays as rare as before */
+    assert(s_wait_total(&s, 0U, 1U, &looks) == 5000);
+    assert(s_wait_total(&s, 0U, 0U, &looks) == 60000 && looks == 20);
+    assert(op3b_sched_wait(&s, 0U, 0U) == 3000);                            /* cable noticed within 3 s, display off */
+    assert(op3b_sched_due(&s, 3000, 1U) == 1U && s.ticks == 0U);
+    for (int i = 0; i < 3; ++i) assert(s_wait_total(&s, 1U, 1U, &looks) == 1000);
+    assert(s_wait_total(&s, 1U, 1U, &looks) == 5000);
+    assert(op3b_sched_wait(&s, 1U, 1U) == 300 && op3b_sched_due(&s, 300, 0U) == 0U);
+    s.left_ms = 0;                                                          /* display turned off: the long pause starts anew */
+    assert(s_wait_total(&s, 0U, 0U, &looks) == 60000);
+}
+
 int main(void) {
     printf("Running op3batt_logic.h host unit tests...\n");
     RUN_TEST(test_struct_abis);
@@ -584,6 +612,7 @@ int main(void) {
     RUN_TEST(test_battery_notify_thresholds);
     RUN_TEST(test_hwn_led_abi_and_state_machine);
     RUN_TEST(test_spmi_direct_rgb_led_fallback);
+    RUN_TEST(test_poll_schedule);
     printf("ALL_%d_OP3BATT_UNIT_TESTS_PASSED\n", g_passed);
     return 0;
 }

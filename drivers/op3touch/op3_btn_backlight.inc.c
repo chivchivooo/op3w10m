@@ -239,7 +239,7 @@ static int op3_btn_led_hw_set(OP3_BTN_LED *b, BOOLEAN turn_on) {
 }
 
 /* Called once during IRP_MN_START_DEVICE at PASSIVE_LEVEL. */
-static void op3_btn_led_init(OP3_BTN_LED *b) {
+static __attribute__((minsize)) void op3_btn_led_init(OP3_BTN_LED *b) {
     mem_zero(b, sizeof(*b));
     b->keys_enabled = 1U;
 

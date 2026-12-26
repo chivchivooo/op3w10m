@@ -227,9 +227,12 @@ def main():
         "ExAllocatePoolWithTag",
         "ExFreePoolWithTag",
         "KeClearEvent",
+        "KeWaitForMultipleObjects",
+        "PoRegisterPowerSettingCallback",
+        "PoUnregisterPowerSettingCallback",
     ]:
-        assert req_fn in all_fns, f"Missing expected Stage-2 import {req_fn}!"
-    print(f"  [PASS] All {total_imps} imported symbols (incl. Stage-2 DMA + cancel APIs) verified 100% retail")
+        assert req_fn in all_fns, f"Missing expected Stage-2/Phase-1 import {req_fn}!"
+    print(f"  [PASS] All {total_imps} imported symbols (incl. Stage-2 DMA + cancel + Phase-1 display-off APIs) verified 100% retail")
 
     # 5. Binary-level hardware isolation checks (ZERO SPMI / USB / Touch / Key / Amp / Battery / Display GPIO26)
     forbidden_u32 = [
@@ -322,9 +325,11 @@ def main():
     # 7. Verify GUIDs in binary
     wbdi_guid = struct.pack("<IHH8B", 0xE2B5183A, 0x99EA, 0x4CC3, 0xAD, 0x6B, 0x80, 0xCA, 0x8D, 0x71, 0x5B, 0x80)
     fpc_guid = struct.pack("<IHH8B", 0x2A51AA84, 0x2DFF, 0x468C, 0x96, 0x29, 0xB5, 0x01, 0x03, 0xB9, 0x69, 0xD9)
+    disp_guid = struct.pack("<IHH8B", 0x6FE69556, 0x704A, 0x47A0, 0x8F, 0x24, 0xC2, 0x8D, 0x93, 0x6F, 0xDA, 0x47)
     assert wbdi_guid in data, "GUID_DEVINTERFACE_BIOMETRIC_READER missing from binary!"
     assert fpc_guid in data, "QcTrEE fpctzapp SecureService GUID {2A51AA84-...} missing from binary!"
-    print("  [PASS] Verified GUID_DEVINTERFACE_BIOMETRIC_READER + QcTrEE fpctzapp.mbn SecureService GUID")
+    assert disp_guid in data, "GUID_CONSOLE_DISPLAY_STATE {6FE69556-...} missing from binary!"
+    print("  [PASS] Verified GUID_DEVINTERFACE_BIOMETRIC_READER + QcTrEE fpctzapp.mbn + GUID_CONSOLE_DISPLAY_STATE")
 
     # 8. EntryPoint in .text
     assert va <= pe["ep_rva"] < va + vsz, f"EntryPoint 0x{pe['ep_rva']:x} outside .text"

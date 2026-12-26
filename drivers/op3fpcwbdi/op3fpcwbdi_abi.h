@@ -86,7 +86,7 @@ typedef int64_t  OP3F_LONGLONG;
 #define OP3F_WINBIO_SENSOR_BUSY             1U          /* GetSensorStatus context */
 #define OP3F_WINBIO_SENSOR_NOT_CALIBRATED   2U          /* GetSensorStatus context */
 #define OP3F_WINBIO_SENSOR_READY            3U          /* verified fpc_wbdi!0x10004eb4 */
-#define OP3F_WINBIO_SENSOR_FAILURE          4U
+#define OP3F_WINBIO_SENSOR_FAILURE          6U          /* verified FpcSensorAdapter!0x1000286C -> 0x8009800F (4=BUSY) */
 
 #define OP3F_WINBIO_FP_POOR_QUALITY         7U          /* FpcEngineAdapter!0x1000533e */
 #define OP3F_WINBIO_INDICATOR_ON            1U
@@ -172,14 +172,26 @@ typedef struct {
     OP3F_ULONG                    Flags;         /* +0x1C */
 } OP3F_WINBIO_CAPTURE_PARAMETERS;
 
-/* Exact 0x24 bytes header output — verified in FpcSensorAdapter!0x10002798 & fpc_wbdi!0x1000286e */
+/* Exact 0x20 bytes WINBIO_BIR — verified in fpc_wbdi!0x10004122 & FpcEngineAdapter!0x100044e8 */
 typedef struct {
-    OP3F_ULONG       PayloadSize;    /* +0x00 = 0x24 */
-    OP3F_HRESULT     WinBioHresult;  /* +0x04 = S_OK (0) or WINBIO_E_* */
-    OP3F_ULONG       SensorStatus;   /* +0x08 = 1 (ACCEPT), 2 (REJECT), 4 (FAILURE) */
-    OP3F_ULONG       RejectDetail;   /* +0x0C = 0 or WINBIO_FP_POOR_QUALITY (7) */
-    OP3F_WINBIO_DATA CaptureData;    /* +0x10 = {0, 0} (Match-on-TEE: no raw pixels!) */
-    OP3F_ULONG       Reserved[3];    /* +0x18..+0x23 */
+    OP3F_WINBIO_DATA HeaderBlock;        /* +0x00 = {0, 0} */
+    OP3F_WINBIO_DATA StandardDataBlock;  /* +0x08 = {0, 0} */
+    OP3F_WINBIO_DATA VendorDataBlock;    /* +0x10 = {Size=0x0C, Offset=0x20} */
+    OP3F_WINBIO_DATA SignatureBlock;     /* +0x18 = {0, 0} */
+} OP3F_WINBIO_BIR;
+
+/* Exact 0x44 bytes output — verified byte-for-byte in fpc_wbdi!0x10004122,
+ * FpcSensorAdapter!PushDataToEngine (0x10002afa: SampleBuf=buf+0x14, SampleSize=*(u32*)(buf+0x10)),
+ * and FpcEngineAdapter!AcceptSampleData (0x100044e8: requires SampleSize >= 0x20)! */
+typedef struct {
+    OP3F_ULONG      PayloadSize;         /* +0x00 = 0x44 */
+    OP3F_HRESULT    WinBioHresult;       /* +0x04 = S_OK (0) or WINBIO_E_* */
+    OP3F_ULONG      SensorStatus;        /* +0x08 = 1 (ACCEPT), 2 (REJECT), 4 (BUSY), 6 (FAILURE) */
+    OP3F_ULONG      RejectDetail;        /* +0x0C = 0 or WINBIO_FP_POOR_QUALITY (7) */
+    OP3F_ULONG      CaptureDataSize;     /* +0x10 = 0x2C (0x20 BIR + 0x0C VendorData) */
+    OP3F_WINBIO_BIR Bir;                 /* +0x14..+0x33 (inline SampleBuffer starts here!) */
+    OP3F_ULONG      VendorData[3];       /* +0x34..+0x3F ({0,0,0} at Bir+0x20) */
+    OP3F_ULONG      TrailingPad;         /* +0x40..+0x43 (0; matches stock fpc_wbdi 0x44 size) */
 } OP3F_WINBIO_CAPTURE_DATA;
 
 _Static_assert(sizeof(OP3F_WINBIO_SENSOR_ATTRIBUTES) == 0x62CU, "WINBIO_SENSOR_ATTRIBUTES must be 0x62C bytes");
@@ -195,7 +207,11 @@ _Static_assert(sizeof(OP3F_WINBIO_DIAGNOSTICS) == 0x14U, "WINBIO_DIAGNOSTICS mus
 _Static_assert(sizeof(OP3F_WINBIO_SET_INDICATOR) == 0x0CU, "WINBIO_SET_INDICATOR must be 0x0C bytes");
 _Static_assert(sizeof(OP3F_WINBIO_SUPPORTED_ALGORITHMS) == 0x10U, "WINBIO_SUPPORTED_ALGORITHMS must be 0x10 bytes");
 _Static_assert(sizeof(OP3F_WINBIO_CAPTURE_PARAMETERS) == 0x20U, "WINBIO_CAPTURE_PARAMETERS must be 0x20 bytes");
-_Static_assert(sizeof(OP3F_WINBIO_CAPTURE_DATA) == 0x24U, "WINBIO_CAPTURE_DATA must be 0x24 bytes");
+_Static_assert(sizeof(OP3F_WINBIO_BIR) == 0x20U, "WINBIO_BIR must be 0x20 bytes");
+_Static_assert(sizeof(OP3F_WINBIO_CAPTURE_DATA) == 0x44U, "WINBIO_CAPTURE_DATA must be 0x44 bytes");
+_Static_assert(__builtin_offsetof(OP3F_WINBIO_CAPTURE_DATA, CaptureDataSize) == 0x10U, "CaptureDataSize at +0x10");
+_Static_assert(__builtin_offsetof(OP3F_WINBIO_CAPTURE_DATA, Bir) == 0x14U, "Bir at +0x14");
+_Static_assert(__builtin_offsetof(OP3F_WINBIO_CAPTURE_DATA, VendorData) == 0x34U, "VendorData at +0x34");
 
 /* ---- QcTrEE8996.sys & OP3 fpctzapp.mbn Verified Protocol Constants ---- */
 #define OP3F_IOCTL_TR_EXECUTE_FUNCTION      0x00568004U
@@ -212,10 +228,11 @@ _Static_assert(sizeof(OP3F_WINBIO_CAPTURE_DATA) == 0x24U, "WINBIO_CAPTURE_DATA m
 #define OP3F_TA_CMD_BEGIN_IDENTIFY          0x07U       /* fpc_ta_begin_identify (0x48d0) */
 #define OP3F_TA_CMD_IDENTIFY                0x08U       /* fpc_ta_identify (0x4d64) */
 #define OP3F_TA_CMD_END_IDENTIFY            0x09U       /* fpc_ta_end_identify (0x529c) */
-#define OP3F_TA_CMD_CAPTURE_IMAGE           0x0AU       /* fpc_ta_capture_image (0x546c) */
+#define OP3F_TA_CMD_CHECK_FINGER_PRESENT    0x0AU       /* fpc_ta_check_finger_present (0x546c -> 0x8514) */
+#define OP3F_TA_CMD_CHECK_FINGER_LOST       0x0BU       /* fpc_ta_check_finger_lost (0x54a8 -> 0x8684) */
 #define OP3F_TA_CMD_FINGER_DETECT_INIT      0x0CU       /* fpc_ta_wakeup_setup (0x5ad0) */
-#define OP3F_TA_CMD_FINGER_DETECT_START     0x0DU       /* 0x8a14 */
-#define OP3F_TA_CMD_CHECK_FINGER_PRESENT    0x0EU       /* fpc_ta_check_finger_present (0x5b08) */
+#define OP3F_TA_CMD_FINGER_DETECT_START     0x0DU       /* fpc_lib_12zones_wakeup_setup (0x8a14) */
+#define OP3F_TA_CMD_WAKEUP_QUAL             0x0EU       /* fpc_ta_wakeup_qualification (0x5b08) */
 #define OP3F_TA_CMD_LOAD_EMPTY_DB           0x11U       /* fpc_ta_load_empty_db (0x5670) */
 #define OP3F_TA_CMD_SET_TEMPLATE_DB         0x12U       /* fpc_ta_load_db_from_blob (0x56c8, shbuf) */
 #define OP3F_TA_CMD_GET_DB_BLOB_SIZE        0x13U       /* fpc_ta_get_db_blob_size (0x5758) */
@@ -223,18 +240,22 @@ _Static_assert(sizeof(OP3F_WINBIO_CAPTURE_DATA) == 0x24U, "WINBIO_CAPTURE_DATA m
 #define OP3F_TA_CMD_GET_INDICES             0x15U       /* fpc_ta_get_indices (0x47ec) */
 #define OP3F_TA_CMD_GET_TEMPLATE_COUNT      0x16U       /* fpc_ta_get_template_count (0x4c68) */
 #define OP3F_TA_CMD_DELETE_TEMPLATE         0x17U       /* fpc_ta_delete_template (0x54e4) */
+#define OP3F_TA_CMD_INIT_FINGER_DETECT      0x19U       /* fpc_ta_init_finger_detect (0x53f4 -> 0x8514) */
+#define OP3F_TA_CMD_START_FINGER_DETECT     0x1AU       /* fpc_ta_start_finger_detect (0x5430 -> 0x8514) */
+#define OP3F_TA_CMD_CAPTURE_IMAGE           0x1BU       /* fpc_ta_capture_image (0x5890 -> 0x8710) */
 #define OP3F_TA_CMD_GET_TEMPLATE_STORAGE    0x1DU       /* fpc_ta_get_template_storage_type (0x586c) */
 #define OP3F_TA_CMD_SET_ACTIVE_FP_SET       0x1EU       /* fpc_ta_set_active_fingerprint_set (0x4380) */
 #define OP3F_TA_CMD_SELFTEST                0x20U       /* fpc_ta_selftest (0x5a1c) */
 #define OP3F_TA_CMD_CHECKERBOARDTEST        0x21U       /* fpc_ta_checkerboardtest */
-#define OP3F_TA_CMD_CHECK_FINGER_LOST       0x23U       /* fpc_ta_check_finger_lost (0x4cc0) */
-#define OP3F_TA_CMD_GET_IMAGE_QUALITY       0x24U       /* fpc_ta_getimagequality (0x5b40) */
+#define OP3F_TA_CMD_GET_TPL_ID_BY_INDEX     0x23U       /* fpc_ta_get_template_id_from_index (0x4cc0) */
+#define OP3F_TA_CMD_GET_TEMPLATE_DB_ID      0x24U       /* fpc_ta_get_template_db_id (0x5b40) */
 #define OP3F_TA_CMD_VALIDATE_AUTH_CHALLENGE 0x26U       /* fpc_ta_validate_auth_challenge (0x5be8, shbuf 0x45B) */
 #define OP3F_TA_CMD_GET_HW_AUTH_CHALLENGE   0x27U       /* fpc_ta_get_hw_auth_challenge (0x5dd0) */
 #define OP3F_TA_CMD_GET_SENSOR_INFO         0x2EU       /* resp[4]=56, resp[5]=192, resp+8=rc */
 #define OP3F_TA_CMD_IS_ENGINEERING          0x2FU
 #define OP3F_TA_CMD_GET_REMAINING_TOUCHES   0x30U       /* resp[1]=rem_touches, resp[2]=rc */
 #define OP3F_TA_CMD_MAX                     0x30U
+#define OP3F_TA_ENROL_DATA_BYTES            0x24U       /* sizeof(fpc_enroll_data_t), verified 0x4546 (cmp sl,#0x23; bhi) */
 
 #define OP3F_EXPECTED_SENSOR_WIDTH          56U         /* 0x38 — op3_fpctzapp.mbn!0x8a8c */
 #define OP3F_EXPECTED_SENSOR_HEIGHT         192U        /* 0xC0 — op3_fpctzapp.mbn!0x8a90 */
@@ -275,6 +296,7 @@ _Static_assert(sizeof(OP3F_WINBIO_CAPTURE_DATA) == 0x24U, "WINBIO_CAPTURE_DATA m
 #define OP3F_HW_AUTH_TOKEN_LEN              0x45U       /* 69 B Android hw_auth_token_t (0x5c14) */
 #define OP3F_DB_META_MAGIC                  0x33504F44U /* "DOP3" */
 #define OP3F_DB_META_VERSION                2U
+#define OP3F_ENROL_QUIET_BAD_LIMIT          3U          /* Absorb 2 consecutive bad sub-touches; emit on 3rd+ */
 
 /* Wrapped OP3 DB metadata header persisted in both secure.db and WinBioStorageAdapter */
 typedef struct {
@@ -823,10 +845,13 @@ static inline void op3f_fill_capture_data(
     OP3F_ULONG reject_detail)
 {
     op3f_mem_zero(cd, (OP3F_ULONG)sizeof(*cd));
-    cd->PayloadSize   = (OP3F_ULONG)sizeof(*cd);
-    cd->WinBioHresult = hr;
-    cd->SensorStatus  = sensor_status;
-    cd->RejectDetail  = reject_detail;
+    cd->PayloadSize                = (OP3F_ULONG)sizeof(*cd); /* 0x44 */
+    cd->WinBioHresult              = hr;
+    cd->SensorStatus               = sensor_status;
+    cd->RejectDetail               = reject_detail;
+    cd->CaptureDataSize            = (OP3F_ULONG)(sizeof(cd->Bir) + sizeof(cd->VendorData)); /* 0x2C */
+    cd->Bir.VendorDataBlock.Size   = (OP3F_ULONG)sizeof(cd->VendorData); /* 0x0C */
+    cd->Bir.VendorDataBlock.Offset = (OP3F_ULONG)sizeof(cd->Bir);        /* 0x20 */
 }
 
 /* ============================================================================
@@ -852,7 +877,14 @@ typedef struct {
     OP3F_UCHAR LastTemplateUpdated;
     OP3F_UCHAR ActiveSetConfigured;
     OP3F_UCHAR AuthValidated;
-    OP3F_UCHAR PadState[3];
+    OP3F_UCHAR CachedEnrolValid;   /* 1 when capture_thread already executed cmd 0x04 */
+    OP3F_UCHAR EnrollUiStep;       /* 0..6: WINBIO_I_MORE_DATA steps already emitted (HP max=6!) */
+    OP3F_UCHAR EnrolLastProgress;  /* last TA progress 0..100 */
+    OP3F_UCHAR EnrolBadStreak;     /* consecutive bad sub-touches during EnrollActive (0..2 absorbed, >=3 emitted) */
+    OP3F_ULONG EnrolSubTouches;    /* total cmd 0x04 calls in current enrollment */
+    OP3F_ULONG EnrolBadAbsorbed;   /* telemetry: quietly absorbed bad sub-touches during enrollment */
+    OP3F_LONG  CachedEnrolHpSt;
+    OP3F_ULONG CachedEnrolRem;
 
     /* Cached wrapped DB blob (OP3F_DB_META_HEADER + raw OP3 DB blob) for chunked export/import */
     OP3F_UCHAR *DbCache;
@@ -1164,6 +1196,155 @@ static inline OP3F_BOOLEAN op3f_s2_apply_wrapped_db(
     return 1U;
 }
 
+static inline void op3f_s2_reset_enrol_cache(OP3F_STAGE2_STATE *s) {
+    s->CachedEnrolValid  = 0U;
+    s->EnrollUiStep      = 0U;
+    s->EnrolLastProgress = 0U;
+    s->EnrolBadStreak    = 0U;
+    s->EnrolSubTouches   = 0U;
+    s->CachedEnrolHpSt   = 0;
+    s->CachedEnrolRem    = 0U;
+}
+
+/*
+ * Execute one OP3 TA cmd 0x04 ENROL step + cmd 0x30 GET_REMAINING_TOUCHES.
+ * Caller MUST hold ta_mutex.
+ * Binary-verified op3_fpctzapp.mbn!fpc_algo_enrol_10ccc (0x10d28..0x10dba):
+ *   enrol_res=0: accepted image, progress 0..100
+ *   enrol_res=1: r5==6 (num_images>=20 already reached -> COMPLETE hp_st=0)
+ *   enrol_res=2: r5==7 (10 consecutive rejected images -> permanent session lockout hp_st=-1)
+ *   enrol_res=3/4/5: low quality / low coverage / both -> non-fatal BAD_CAPTURE hp_st=4
+ */
+static inline void op3f_s2_exec_ta_enrol_step(
+    OP3F_STAGE2_STATE *s,
+    const OP3F_TA_OPS *ops,
+    void *ctx,
+    OP3F_ULONG *out_progress,
+    OP3F_ULONG *out_enrol_res,
+    OP3F_LONG  *out_hp_st,
+    OP3F_ULONG *out_rem)
+{
+    OP3F_ULONG req[OP3F_TA_BUF_WORDS];
+    OP3F_ULONG resp[OP3F_TA_BUF_WORDS];
+    op3f_mem_zero(req, (OP3F_ULONG)sizeof(req));
+    req[0] = OP3F_TA_CMD_ENROL;
+    /* Binary-verified op3_fpctzapp.mbn!0x3310 & 0x4546 (cmp sl, #0x23; bhi):
+     * req[1] MUST be >= 0x24 (sizeof(fpc_enroll_data_t)) or TA aborts with rc=0x0B! */
+    req[1] = OP3F_TA_ENROL_DATA_BYTES;
+    OP3F_NTSTATUS st = ops->ta_exec(ctx, req, 0, resp);
+    s->LastTaCmd = OP3F_TA_CMD_ENROL;
+    s->EnrolSubTouches++;
+
+    OP3F_LONG  hp_st = -1;
+    OP3F_ULONG rem_touches = 1U;
+    OP3F_ULONG progress = 0U;
+    OP3F_ULONG enrol_res = 0U;
+
+    if (st == OP3F_STATUS_SUCCESS) {
+        progress  = resp[1];  /* +0x04: 0..100 (0x64 = complete!) */
+        enrol_res = resp[3];  /* +0x0C */
+        OP3F_ULONG ta_rc = resp[11]; /* +0x2C: 0=OK */
+        s->LastTaRc = ta_rc;
+        s->EnrolLastProgress = (progress <= 100U) ? (OP3F_UCHAR)progress : 100U;
+
+        OP3F_ULONG rreq[OP3F_TA_BUF_WORDS];
+        OP3F_ULONG rresp[OP3F_TA_BUF_WORDS];
+        op3f_mem_zero(rreq, (OP3F_ULONG)sizeof(rreq));
+        rreq[0] = OP3F_TA_CMD_GET_REMAINING_TOUCHES;
+        if (ops->ta_exec(ctx, rreq, 0, rresp) == OP3F_STATUS_SUCCESS && rresp[2] == 0U) {
+            rem_touches = rresp[1];
+        } else {
+            rem_touches = (progress < 100U) ? ((100U - progress + 9U) / 10U) : 0U;
+        }
+
+        if (ta_rc != 0U || enrol_res == 2U) {
+            hp_st = -1;
+        } else if (progress >= 100U || enrol_res == 1U) {
+            hp_st = 0; /* COMPLETE -> FpcEngineAdapter immediately calls (1, 0x02)! */
+            rem_touches = 0U;
+        } else if (enrol_res == 3U || enrol_res == 4U || enrol_res == 5U) {
+            hp_st = 4; /* Non-fatal WINBIO_E_BAD_CAPTURE / POOR_QUALITY */
+        } else {
+            hp_st = 1; /* Good progress -> WINBIO_I_MORE_DATA */
+            if (rem_touches == 0U) rem_touches = 1U;
+        }
+    } else {
+        s->LastTaRc = (OP3F_ULONG)st;
+    }
+
+    if (out_progress)  *out_progress  = progress;
+    if (out_enrol_res) *out_enrol_res = enrol_res;
+    if (out_hp_st)     *out_hp_st     = hp_st;
+    if (out_rem)       *out_rem       = rem_touches;
+}
+
+/*
+ * Record a failed cmd 0x1B image capture (after retries) during enrollment.
+ * While EnrollActive != 0, quietly absorbs the 1st and 2nd consecutive bad sub-touches
+ * (returning 0U so capture_thread waits for finger lift & re-polls without prompting
+ * "sensor is dirty"); emits OP3F_WINBIO_FP_POOR_QUALITY (returning 1U) on the 3rd+
+ * consecutive bad sub-touch, or immediately when EnrollActive == 0 (Identify).
+ */
+static inline OP3F_BOOLEAN op3f_s2_on_enrol_capture_bad(OP3F_STAGE2_STATE *s) {
+    if (!s || !s->EnrollActive) return 1U;
+    if (s->EnrolBadStreak < 255U) s->EnrolBadStreak++;
+    if (s->EnrolBadStreak < OP3F_ENROL_QUIET_BAD_LIMIT) {
+        s->EnrolBadAbsorbed++;
+        return 0U;
+    }
+    return 1U;
+}
+
+/*
+ * Pace OP3 56x192 TA's 12-20 touches onto HP FpcEngineAdapter's hardcoded 6-sample budget
+ * (WinBioDataModel MaxCaptures = GeneralSamples+1 = 7; initial Identify consumes 1 -> at most
+ * 6 WINBIO_I_MORE_DATA returns allowed before 0x800704D3 ERROR_RETRY abort!).
+ * Milestones {15, 30, 45, 60, 75, 90}% emit at most 6 WINBIO_I_MORE_DATA steps; UI step 6
+ * stays inside the cancellable capture IRP until TA hits progress==100 -> hp_st=0 (S_OK).
+ *
+ * Quiet dirty-sensor retry during enrollment:
+ *   - hp_st == 0 (progress>=100 or enrol_res==1): resets bad streak, emits immediately.
+ *   - hp_st < 0  (ta_rc!=0 or enrol_res==2 TA 10-reject lockout): emits immediately.
+ *   - hp_st == 4 (enrol_res==3/4/5 low quality/coverage): while EnrollActive != 0, absorbs
+ *     consecutive bad sub-touches 1 and 2 (bad_streak < 3), emitting only on 3rd+ consecutive.
+ *   - hp_st == 1 (accepted progress): resets bad streak to 0, emits only when milestone crossed.
+ */
+static inline OP3F_BOOLEAN op3f_s2_should_emit_enrol_step(
+    OP3F_STAGE2_STATE *s,
+    OP3F_LONG  hp_st,
+    OP3F_ULONG progress,
+    OP3F_ULONG *out_rem)
+{
+    static const OP3F_ULONG k_milestones[6] = { 15U, 30U, 45U, 60U, 75U, 90U };
+    OP3F_UCHAR ui_step = s ? s->EnrollUiStep : 0U;
+    if (hp_st == 0) {
+        if (s) s->EnrolBadStreak = 0U;
+        if (out_rem) *out_rem = 0U;
+        return 1U;
+    }
+    if (hp_st < 0) {
+        if (out_rem) *out_rem = (ui_step < 6U) ? (6U - (OP3F_ULONG)ui_step) : 1U;
+        return 1U;
+    }
+    if (hp_st == 4) {
+        if (s && s->EnrollActive) {
+            if (s->EnrolBadStreak < 255U) s->EnrolBadStreak++;
+            if (s->EnrolBadStreak < OP3F_ENROL_QUIET_BAD_LIMIT) {
+                s->EnrolBadAbsorbed++;
+                return 0U;
+            }
+        }
+        if (out_rem) *out_rem = (ui_step < 6U) ? (6U - (OP3F_ULONG)ui_step) : 1U;
+        return 1U;
+    }
+    if (s) s->EnrolBadStreak = 0U;
+    if (ui_step < 6U && progress >= k_milestones[ui_step]) {
+        if (out_rem) *out_rem = 6U - (OP3F_ULONG)ui_step;
+        return 1U;
+    }
+    return 0U;
+}
+
 /*
  * Main Stage-2 IOCTL 0x00442014 (OP3F_IOCTL_HP_FPC_TZ_BRIDGE) Translator.
  * Caller MUST hold ta_mutex (serialized on passive worker / dispatch thread).
@@ -1221,6 +1402,7 @@ static inline OP3F_NTSTATUS op3f_hp_bridge_dispatch(
                 (void)op3f_s2_simple_ta(s, ops, ctx, OP3F_TA_CMD_END_ENROL, 0U, &erc, 0);
                 s->EnrollActive = 0U;
             }
+            op3f_s2_reset_enrol_cache(s);
             op3f_s2_rearm_wake(s, ops, ctx);
             OP3F_ULONG resp_sz = (out_len < 0x14U) ? out_len : 0x14U;
             op3f_mem_zero(out_buf, resp_sz);
@@ -1265,6 +1447,7 @@ static inline OP3F_NTSTATUS op3f_hp_bridge_dispatch(
                 st = op3f_s2_simple_ta(s, ops, ctx, OP3F_TA_CMD_BEGIN_ENROL, 0U, &rc, 0);
             }
             OP3F_LONG hp_st = (auth_ok && st == OP3F_STATUS_SUCCESS && rc == 0U) ? 0 : -1;
+            op3f_s2_reset_enrol_cache(s);
             s->EnrollActive = (hp_st == 0) ? 1U : 0U;
 
             op3f_mem_zero(out_buf, resp_sz);
@@ -1278,50 +1461,25 @@ static inline OP3F_NTSTATUS op3f_hp_bridge_dispatch(
 
         if (cmd == OP3F_HP_CMD_BIO_ENROL) { /* (1, 0x01) UpdateEnrollment step */
             s->EnrolStepCount++;
-            OP3F_ULONG req[OP3F_TA_BUF_WORDS];
-            OP3F_ULONG resp[OP3F_TA_BUF_WORDS];
-            op3f_mem_zero(req, (OP3F_ULONG)sizeof(req));
-            req[0] = OP3F_TA_CMD_ENROL;
-            req[1] = 0U;
-            OP3F_NTSTATUS st = ops->ta_exec(ctx, req, 0, resp);
-            s->LastTaCmd = OP3F_TA_CMD_ENROL;
-
             OP3F_LONG hp_st = -1;
             OP3F_ULONG rem_touches = 1U;
-            if (st == OP3F_STATUS_SUCCESS) {
-                OP3F_ULONG progress   = resp[1];  /* +0x04: 0..100 (0x64 = complete!) */
-                OP3F_ULONG enrol_res  = resp[3];  /* +0x0C: 0=good, 3=fail, 4=bad_img, 5=same_area */
-                OP3F_ULONG ta_rc      = resp[11]; /* +0x2C: 0=OK */
-                s->LastTaRc = ta_rc;
-
-                /* Query cmd 0x30 (GET_REMAINING_TOUCHES) for accurate UI progress */
-                OP3F_ULONG rreq[OP3F_TA_BUF_WORDS];
-                OP3F_ULONG rresp[OP3F_TA_BUF_WORDS];
-                op3f_mem_zero(rreq, (OP3F_ULONG)sizeof(rreq));
-                rreq[0] = OP3F_TA_CMD_GET_REMAINING_TOUCHES;
-                if (ops->ta_exec(ctx, rreq, 0, rresp) == OP3F_STATUS_SUCCESS && rresp[2] == 0U) {
-                    rem_touches = rresp[1];
-                } else {
-                    rem_touches = (progress < 100U) ? ((100U - progress + 9U) / 10U) : 0U;
-                }
-
-                if (ta_rc != 0U) {
-                    hp_st = -1;
-                } else if (progress >= 100U) {
-                    hp_st = 0; /* COMPLETE -> FpcEngineAdapter immediately calls (1, 0x02)! */
-                    rem_touches = 0U;
-                } else if (enrol_res == 4U) {
-                    hp_st = 4; /* WINBIO_E_BAD_CAPTURE (rejectDetail=7) */
-                } else if (enrol_res == 5U) {
-                    hp_st = 5; /* Same area / WINBIO_I_MORE_DATA */
-                } else if (enrol_res == 3U) {
-                    hp_st = 2; /* Enroll failed */
-                } else {
-                    hp_st = 1; /* Good progress / WINBIO_I_MORE_DATA */
-                    if (rem_touches == 0U) rem_touches = 1U;
+            if (s->CachedEnrolValid != 0U) {
+                hp_st = s->CachedEnrolHpSt;
+                rem_touches = s->CachedEnrolRem;
+                s->CachedEnrolValid = 0U;
+                if (hp_st == 1 && s->EnrollUiStep < 6U) {
+                    s->EnrollUiStep++;
                 }
             } else {
-                s->LastTaRc = (OP3F_ULONG)st;
+                OP3F_ULONG progress = 0U;
+                OP3F_ULONG enrol_res = 0U;
+                op3f_s2_exec_ta_enrol_step(s, ops, ctx, &progress, &enrol_res, &hp_st, &rem_touches);
+                if (hp_st == 0 || hp_st == 1) {
+                    s->EnrolBadStreak = 0U;
+                }
+                if (hp_st == 1 && s->EnrollUiStep < 6U) {
+                    s->EnrollUiStep++;
+                }
             }
 
             op3f_mem_zero(out_buf, resp_sz);
@@ -1342,6 +1500,7 @@ static inline OP3F_NTSTATUS op3f_hp_bridge_dispatch(
             OP3F_NTSTATUS st = op3f_s2_simple_ta(s, ops, ctx, OP3F_TA_CMD_END_ENROL, 0U, &slot_or_rc, 0);
             s->EnrollActive = 0U;
             s->AuthValidated = 0U;
+            op3f_s2_reset_enrol_cache(s);
 
             OP3F_ULONG new_tid = 0U;
             OP3F_LONG hp_st = -1;
@@ -1371,6 +1530,14 @@ static inline OP3F_NTSTATUS op3f_hp_bridge_dispatch(
         if (cmd == OP3F_HP_CMD_BIO_IDENTIFY) { /* (1, 0x03) Identify */
             s->IdentifyCount++;
             s->LastTemplateUpdated = 0U;
+            if (s->EnrollActive) {
+                /* Discard any dangling enrollment abandoned via EngineAdapterDiscardEnrollment */
+                OP3F_ULONG erc = 0U;
+                (void)op3f_s2_simple_ta(s, ops, ctx, OP3F_TA_CMD_END_ENROL, 0U, &erc, 0);
+                s->EnrollActive = 0U;
+                s->AuthValidated = 0U;
+                op3f_s2_reset_enrol_cache(s);
+            }
             (void)op3f_s2_ensure_active_set(s, ops, ctx);
 
             OP3F_ULONG slots[OP3F_MAX_SLOTS];
@@ -1690,13 +1857,15 @@ static inline OP3F_NTSTATUS op3f_hp_bridge_dispatch(
                 return OP3F_STATUS_SUCCESS;
             }
             if (out_cap < 32U) {
-                /* >0 in resp[+8] -> FpcEngineAdapter!0x100068be returns WINBIO_E_KEY_IDENTIFIER_BUFFER_TOO_SMALL with required size at resp[+0x10] */
+                /* Binary-verified FpcEngineAdapter!0x100068be..0x100068c2 & 0x100069ac:
+                 * When resp[+8] > 0, FpcEngineAdapter returns WINBIO_E_KEY_IDENTIFIER_BUFFER_TOO_SMALL
+                 * AND writes *KeyIdentifierSize = resp[+8] (NOT resp[+0x10], which is WPP trace only)! */
                 op3f_mem_zero(out_buf, 0x2CU);
                 op3f_wr_le32(out_buf, 0U, target);
                 op3f_wr_le32(out_buf, 4U, cmd);
-                op3f_wr_le32(out_buf, 8U, 1U);
+                op3f_wr_le32(out_buf, 8U, 32U);
                 op3f_wr_le32(out_buf, 0x10U, 32U);
-                s->BridgeLastStatus = 1;
+                s->BridgeLastStatus = 32;
                 *out_info = 0x2CU;
                 return OP3F_STATUS_SUCCESS;
             }
