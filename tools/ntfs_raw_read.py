@@ -19,7 +19,8 @@ def dd(serial, dev, off, n, bs=4096):
     return out[:n]
 
 
-def fixup(rec, sector):
+def fixup(rec, sector=512):
+    sector = 512                        # NTFS protects 512-byte pieces, also on disks with 4096-byte sectors
     uo, uc = struct.unpack_from('<HH', rec, 4)
     usn = rec[uo:uo + 2]
     rec = bytearray(rec)

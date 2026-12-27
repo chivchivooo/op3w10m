@@ -866,6 +866,21 @@ typedef struct {
     OP3F_UCHAR Pad[3];
 } OP3F_HELLO_KEY_SLOT;
 
+/* The newest Hello key as it is kept over a restart. Windows creates the key once and expects the sensor to remember
+ * it; the OP3 TA has no place for it, so the driver stores it (registry key readable by SYSTEM only). */
+#define OP3F_HELLO_STORE_MAGIC              0x4B334F48U /* "HO3K" */
+#define OP3F_HELLO_STORE_VERSION            1U
+typedef struct {
+    OP3F_ULONG Magic;
+    OP3F_ULONG Version;
+    OP3F_ULONG KeyLen;
+    OP3F_ULONG Reserved;
+    OP3F_UCHAR Key[OP3F_HELLO_KEY_MAX_LEN];
+    OP3F_UCHAR KeyId[32];                   /* SHA-256(Key), also the check that the data is intact */
+} OP3F_HELLO_KEY_STORE;
+
+_Static_assert(sizeof(OP3F_HELLO_KEY_STORE) == 0x70U, "OP3F_HELLO_KEY_STORE must be 0x70 bytes");
+
 typedef struct {
     /* Template slot <-> HP non-zero template ID map (OP3 slots 0..4) */
     OP3F_ULONG SlotTid[OP3F_MAX_SLOTS];
@@ -904,6 +919,9 @@ typedef struct {
 
     /* Windows Hello session HMAC keys for (10, 0x00) CreateKey & (10, 0x01) IdentifySecure */
     OP3F_HELLO_KEY_SLOT HelloKeys[OP3F_MAX_HELLO_KEYS];
+    OP3F_ULONG HelloKeyNewest;              /* slot of the key created last */
+    OP3F_UCHAR HelloKeySave;                /* 1 = the newest key is not stored yet */
+    OP3F_UCHAR HelloPad[3];
 
     /* Live Stage-2 telemetry counters */
     OP3F_ULONG BridgeTotal;
@@ -960,6 +978,51 @@ static inline void op3f_stage2_cleanup(OP3F_STAGE2_STATE *s, const OP3F_TA_OPS *
     op3f_mem_zero(s->HelloKeys, (OP3F_ULONG)sizeof(s->HelloKeys));
     s->DbCacheCap = 0U; s->DbCacheLen = 0U;
     s->LoadCap = 0U; s->LoadExpected = 0U; s->LoadReceived = 0U;
+}
+
+/* Remember a Hello key in RAM. Returns its slot. */
+static inline OP3F_ULONG op3f_hello_key_put(OP3F_STAGE2_STATE *s, const OP3F_UCHAR *key, OP3F_ULONG len, const OP3F_UCHAR *key_id) {
+    OP3F_ULONG slot = 0U;
+    for (OP3F_ULONG i = 0U; i < OP3F_MAX_HELLO_KEYS; ++i) {
+        if (!s->HelloKeys[i].InUse || op3f_mem_eq(s->HelloKeys[i].KeyId, key_id, 32U)) {
+            slot = i;
+            break;
+        }
+    }
+    op3f_mem_zero(&s->HelloKeys[slot], (OP3F_ULONG)sizeof(s->HelloKeys[slot]));
+    op3f_mem_copy(s->HelloKeys[slot].Key, key, len);
+    op3f_mem_copy(s->HelloKeys[slot].KeyId, key_id, 32U);
+    s->HelloKeys[slot].KeyLen = len;
+    s->HelloKeys[slot].InUse  = 1U;
+    s->HelloKeyNewest = slot;
+    return slot;
+}
+
+/* Fill `out` with the newest key if it still has to be stored. Returns 1 when there is something to store. */
+static inline OP3F_BOOLEAN op3f_hello_key_export(OP3F_STAGE2_STATE *s, OP3F_HELLO_KEY_STORE *out) {
+    const OP3F_HELLO_KEY_SLOT *k = &s->HelloKeys[s->HelloKeyNewest % OP3F_MAX_HELLO_KEYS];
+    if (!s->HelloKeySave || !k->InUse) return 0U;
+    op3f_mem_zero(out, (OP3F_ULONG)sizeof(*out));
+    out->Magic   = OP3F_HELLO_STORE_MAGIC;
+    out->Version = OP3F_HELLO_STORE_VERSION;
+    out->KeyLen  = k->KeyLen;
+    op3f_mem_copy(out->Key, k->Key, k->KeyLen);
+    op3f_mem_copy(out->KeyId, k->KeyId, 32U);
+    s->HelloKeySave = 0U;
+    return 1U;
+}
+
+/* Take a stored key back after a restart. Damaged data is ignored. */
+static inline OP3F_BOOLEAN op3f_hello_key_import(OP3F_STAGE2_STATE *s, const OP3F_HELLO_KEY_STORE *in, OP3F_ULONG len) {
+    OP3F_UCHAR id[32];
+    if (len != (OP3F_ULONG)sizeof(*in) || in->Magic != OP3F_HELLO_STORE_MAGIC || in->Version != OP3F_HELLO_STORE_VERSION ||
+        in->KeyLen == 0U || in->KeyLen > OP3F_HELLO_KEY_MAX_LEN) {
+        return 0U;
+    }
+    op3f_sha256(in->Key, in->KeyLen, id);
+    if (!op3f_mem_eq(id, in->KeyId, 32U)) return 0U;
+    (void)op3f_hello_key_put(s, in->Key, in->KeyLen, id);
+    return 1U;
 }
 
 static inline OP3F_NTSTATUS op3f_s2_simple_ta(
@@ -1885,18 +1948,8 @@ static inline OP3F_NTSTATUS op3f_hp_bridge_dispatch(
             op3f_mem_copy(key_copy, (const OP3F_UCHAR *)in_buf + key_off, key_len);
             op3f_sha256(key_copy, key_len, key_id);
 
-            OP3F_ULONG slot = 0U;
-            for (OP3F_ULONG i = 0U; i < OP3F_MAX_HELLO_KEYS; ++i) {
-                if (!s->HelloKeys[i].InUse || op3f_mem_eq(s->HelloKeys[i].KeyId, key_id, 32U)) {
-                    slot = i;
-                    break;
-                }
-            }
-            op3f_mem_zero(&s->HelloKeys[slot], (OP3F_ULONG)sizeof(s->HelloKeys[slot]));
-            op3f_mem_copy(s->HelloKeys[slot].Key, key_copy, key_len);
-            op3f_mem_copy(s->HelloKeys[slot].KeyId, key_id, 32U);
-            s->HelloKeys[slot].KeyLen = key_len;
-            s->HelloKeys[slot].InUse  = 1U;
+            (void)op3f_hello_key_put(s, key_copy, key_len, key_id);
+            s->HelloKeySave = 1U;
             op3f_mem_zero(key_copy, (OP3F_ULONG)sizeof(key_copy));
 
             op3f_mem_zero(out_buf, out_off + 32U);

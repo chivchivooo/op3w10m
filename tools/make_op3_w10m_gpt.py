@@ -1,10 +1,12 @@
 """Build updated 4K-sector GPT (primary + backup) for OnePlus 3 /dev/block/sda.
 Preserves sda1..sda14 bit-for-bit; replaces sda15 (userdata) with:
-  sda15: EFIESP (64 MiB, EFI System Partition, Elite x3 BCD PartGUID)
+  sda15: EFIESP (64 MiB, Basic Data like in the HP image: Windows mounts no EFI System Partition at C:\\EFIESP)
   sda16: MainOS (4096 MiB, Basic Data, Elite x3 BCD PartGUID)
   sda17: PLAT   (16 MiB, Basic Data)
   sda18: MMOS   (16 MiB, Basic Data)
   sda19: Data   (~49.5 GiB remaining space, Basic Data)
+The disk gets the GUID of the HP Elite x3: StorSvc.dll looks for it, and without it the shell does not start.
+Writing your original GPT backup back also brings the old GUID back.
 
 Usage:
   python make_op3_w10m_gpt.py --backup sda-gpt-primary-clean.bin --out-pri sda-w10m-primary.bin --out-bak sda-w10m-backup.bin
@@ -14,13 +16,14 @@ from pathlib import Path
 
 BLK = 4096
 
-EFI_SYS_GUID   = uuid.UUID("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
+NO_LETTER      = 1 << 63
 BASIC_DATA     = uuid.UUID("ebd0a0a2-b9e5-4433-87c0-68b6b72699c7")
 EFIESP_UNIQ    = uuid.UUID("8183040a-8b44-4592-92f7-c6d9ee0560f7")
 MAINOS_UNIQ    = uuid.UUID("a76b8ce2-0187-4c13-8fca-8651c9b0620a")
 PLAT_UNIQ      = uuid.UUID("543c031a-4cb6-4897-affe-4b485768a8ad")
 MMOS_UNIQ      = uuid.UUID("21686148-6449-6e6f-744e-656564454649")
 DATA_UNIQ      = uuid.UUID("77771010-1111-4444-8888-000000000001")
+HP_DISK        = uuid.UUID("ae420040-13dd-41f2-ae7f-0dc35854c8d7")
 
 def make_entry(tguid, uguid, first_lba, last_lba, attrs, name):
     name_b = name.encode("utf-16le")
@@ -54,6 +57,7 @@ def main():
 
     my_lba, alt_lba, first_lba, last_lba = struct.unpack_from("<QQQQ", hdr, 24)
     disk_guid = uuid.UUID(bytes_le=bytes(hdr[56:72]))
+    hdr[56:72] = HP_DISK.bytes_le
     pe_lba, old_nents, ent_sz = struct.unpack_from("<QII", hdr, 72)
     assert (my_lba, first_lba, pe_lba, ent_sz) == (1, 6, 2, 128)
     print(f"Verified original GPT: DiskGUID={disk_guid}, alt_lba={alt_lba}, last_lba={last_lba}, old_nents={old_nents}")
@@ -66,10 +70,10 @@ def main():
     assert e14 == 85887, f"Unexpected sda14 end {e14}"
 
     specs = [
-        (14, EFI_SYS_GUID, EFIESP_UNIQ,   86016,   102399, 0, "EFIESP"),  # 64 MiB
+        (14, BASIC_DATA,   EFIESP_UNIQ,   86016,   102399, NO_LETTER, "EFIESP"),  # 64 MiB
         (15, BASIC_DATA,   MAINOS_UNIQ,  102400,  1150975, 0, "MainOS"),  # 4096 MiB
-        (16, BASIC_DATA,   PLAT_UNIQ,   1150976,  1155071, 0, "PLAT"),    # 16 MiB
-        (17, BASIC_DATA,   MMOS_UNIQ,   1155072,  1159167, 0, "MMOS"),    # 16 MiB
+        (16, BASIC_DATA,   PLAT_UNIQ,   1150976,  1155071, NO_LETTER, "PLAT"),    # 16 MiB
+        (17, BASIC_DATA,   MMOS_UNIQ,   1155072,  1159167, NO_LETTER, "MMOS"),    # 16 MiB
         (18, BASIC_DATA,   DATA_UNIQ,   1159168, last_lba, 0, "Data"),    # ~49.54 GiB
     ]
     for idx, tg, ug, s, e, a, nm in specs:
@@ -97,7 +101,7 @@ def main():
     args.out_bak.parent.mkdir(parents=True, exist_ok=True)
     args.out_bak.write_bytes(bytes(ents) + bytes(bak_hdr))
     print(f"Wrote {args.out_pri} ({args.out_pri.stat().st_size} B) and {args.out_bak} ({args.out_bak.stat().st_size} B, seek={bak_pe_lba})")
-    print(f"TARGET_DISK_GUID={disk_guid}")
+    print(f"Disk GUID: {HP_DISK}")
 
 if __name__ == "__main__":
     main()

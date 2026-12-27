@@ -35,18 +35,18 @@ python3 tools/make_op3_w10m_gpt.py \
   --out-bak ./out/sda-w10m-backup.bin
 ```
 
-Note two values from the output:
-- **`seek=<NUMBER>`** — the backup GPT sector offset (`alt_lba - 1`, typically `14145534` on a 64 GB OnePlus 3). You need it in the next command.
-- **`TARGET_DISK_GUID=<UUID>`** — your phone's unique `sda` DiskGUID. You need it in Step 3 to patch the Windows BCD.
+Note **`seek=<NUMBER>`** in the output, typically `14145534` on a 64 GB OnePlus 3. You need it in the next command.
+
+The tool gives the disk the GUID of the HP Elite x3, because Windows looks for it. Writing your GPT backup back restores the old one.
 
 ---
 
 ## 2. Write Primary and Backup GPT in TWRP
 
-With the phone in TWRP, unmount `/data` if mounted and push both 8 KiB GPT blobs to `/tmp/`:
+With the phone in TWRP, unmount everything on this storage (otherwise the new table cannot be loaded) and push both 8 KiB GPT blobs to `/tmp/`:
 
 ```bash
-adb shell 'umount /data /sdcard 2>/dev/null; true'
+adb shell 'umount /sdcard; umount /data; umount /cache; true' 2>/dev/null
 adb push ./out/sda-w10m-primary.bin /tmp/sda-w10m-primary.bin
 adb push ./out/sda-w10m-backup.bin /tmp/sda-w10m-backup.bin
 ```
@@ -54,8 +54,8 @@ adb push ./out/sda-w10m-backup.bin /tmp/sda-w10m-backup.bin
 Write the primary GPT (LBA `1..2`, leaving the Protective MBR at LBA `0` untouched), write the backup GPT (replacing `<SEEK>` with the exact `seek=` number printed above, e.g. `14145534`), and reload the partition table:
 
 ```bash
-adb shell 'dd if=/tmp/sda-w10m-primary.bin of=/dev/block/sda bs=4096 seek=1 count=2 conv=notrunc'
-adb shell 'dd if=/tmp/sda-w10m-backup.bin of=/dev/block/sda bs=4096 seek=<SEEK> count=2 conv=notrunc'
+adb shell 'dd if=/tmp/sda-w10m-primary.bin of=/dev/block/sda bs=4096 seek=1 count=2'
+adb shell 'dd if=/tmp/sda-w10m-backup.bin of=/dev/block/sda bs=4096 seek=<SEEK> count=2'
 adb shell 'sync && partprobe /dev/block/sda'
 adb shell 'rm -f /tmp/sda-w10m-primary.bin /tmp/sda-w10m-backup.bin'
 ```
@@ -67,17 +67,6 @@ adb shell 'ls -l /dev/block/sda15 /dev/block/sda16 /dev/block/sda17 /dev/block/s
 ```
 
 *(If `sda15..sda19` do not show up immediately, tap **Reboot → Recovery** in TWRP so the kernel rescans `/dev/block/sda`.)*
-
----
-
-## 3. Format `Data` (`sda19`) as 4K NTFS
-
-```bash
-adb shell '/sbin/mkfs.ntfs -f -s 4096 -c 4096 -L Data /dev/block/sda19 && sync'
-adb shell '/sbin/blkid /dev/block/sda19'
-```
-
-Confirm `blkid` reports `LABEL="Data"` and `TYPE="ntfs"`.
 
 ---
 

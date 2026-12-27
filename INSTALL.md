@@ -6,14 +6,16 @@
 
 ---
 
+> **Status:** installed from scratch on one OnePlus 3 on 27 December 2026: back to Android's partition table, then the new table, Windows, setup, Wi-Fi, PIN and fingerprint. The switch against HP's system updates is new and has not been tested on a fresh installation. Other phones, and going back to a running Android, have not been tested.
+
 ## Follow These 4 Steps in Order
 
 1. **[Step 1 — Prerequisites & Backup](guide/1-backup.md)**
    What you need and how to back up the stock GPT, `boot`, `aboot`, `tz`, `persist`, and modem EFS partitions to your PC.
 2. **[Step 2 — Partition Storage](guide/2-partition.md)**
-   Generate the 5-partition Windows layout (`EFIESP`, `MainOS`, `PLAT`, `MMOS`, `Data`), write it in TWRP, and format `Data`.
+   Generate the 5-partition Windows layout (`EFIESP`, `MainOS`, `PLAT`, `MMOS`, `Data`), and write it in TWRP.
 3. **[Step 3 — Install Windows 10 Mobile & Drivers](guide/3-install.md)**
-   Extract the HP Elite x3 FFU, flash the Windows partitions, stage the OnePlus 3 drivers and patchers, and apply the PIN ACL fix.
+   Build the finished Windows partitions on the PC with one script, build the boot image, and write everything to the phone.
 4. **[Step 4 — Boot & Recovery](guide/4-boot-and-recovery.md)**
    Test with `fastboot boot`, optionally flash for standalone booting, or roll back cleanly to Android.
 

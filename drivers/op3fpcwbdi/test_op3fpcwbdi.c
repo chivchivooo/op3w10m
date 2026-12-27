@@ -1062,6 +1062,81 @@ static int test_hp_enrol_quiet_bad_retry(void) {
     return 0;
 }
 
+/* ---- Suite 12: the Hello key survives a restart of the driver ---- */
+static OP3F_LONG hello_create(OP3F_STAGE2_STATE *s, MOCK_OP3_TA *ta, const OP3F_UCHAR *key, OP3F_ULONG len, OP3F_UCHAR id[32]) {
+    OP3F_UCHAR io[256];
+    OP3F_ULONG ret = 0U;
+    memset(io, 0, sizeof(io));
+    op3f_wr_le32(io, 0U, 10U);
+    op3f_wr_le32(io, 0x0CU, 0x2CU); op3f_wr_le32(io, 0x10U, 32U);
+    op3f_wr_le32(io, 0x14U, 0x4CU); op3f_wr_le32(io, 0x18U, len);
+    memcpy(io + 0x4CU, key, len);
+    if (call_bridge_aliased(s, ta, io, 0x4CU + len, sizeof(io), &ret) != OP3F_STATUS_SUCCESS) return -99;
+    memcpy(id, io + 0x2CU, 32U);
+    return (OP3F_LONG)op3f_rd_le32(io, 8U);
+}
+
+static OP3F_LONG hello_sign(OP3F_STAGE2_STATE *s, MOCK_OP3_TA *ta, const OP3F_UCHAR id[32], OP3F_UCHAR sig[32]) {
+    OP3F_UCHAR io[0x2C + 16 + 32 + 32 + 32];
+    OP3F_ULONG ret = 0U;
+    memset(io, 0x5A, sizeof(io));
+    op3f_wr_le32(io, 0U, 10U);    op3f_wr_le32(io, 4U, 1U);
+    op3f_wr_le32(io, 0x0CU, 44U); op3f_wr_le32(io, 0x10U, 16U);
+    op3f_wr_le32(io, 0x14U, 60U); op3f_wr_le32(io, 0x18U, 32U);
+    op3f_wr_le32(io, 0x1CU, 92U); op3f_wr_le32(io, 0x20U, 32U);
+    op3f_wr_le32(io, 0x24U, 124U); op3f_wr_le32(io, 0x28U, 32U);
+    memcpy(io + 60, id, 32U);
+    if (call_bridge_aliased(s, ta, io, sizeof(io), sizeof(io), &ret) != OP3F_STATUS_SUCCESS) return -99;
+    memcpy(sig, io + 124, 32U);
+    return (OP3F_LONG)op3f_rd_le32(io, 8U);
+}
+
+static int test_hello_key_over_restart(void) {
+    MOCK_OP3_TA ta;
+    OP3F_STAGE2_STATE s;
+    OP3F_HELLO_KEY_STORE st, bad;
+    OP3F_UCHAR key[OP3F_HELLO_KEY_MAX_LEN], id[32], before[32], after[32];
+    memset(&ta, 0, sizeof(ta));
+    op3f_stage2_init(&s);
+
+    CHECK(op3f_hello_key_export(&s, &st) == 0U);                    /* nothing to store yet */
+    for (OP3F_ULONG n = 1U; n <= 7U; ++n) {                         /* more keys than slots: always the newest is stored */
+        OP3F_ULONG len = (n == 7U) ? OP3F_HELLO_KEY_MAX_LEN : 32U;
+        for (OP3F_ULONG i = 0U; i < len; ++i) key[i] = (OP3F_UCHAR)(n * 31U + i);
+        CHECK(hello_create(&s, &ta, key, len, id) == 0);
+        CHECK(op3f_hello_key_export(&s, &st) == 1U);
+        CHECK(st.KeyLen == len && memcmp(st.Key, key, len) == 0 && memcmp(st.KeyId, id, 32U) == 0);
+        CHECK(op3f_hello_key_export(&s, &bad) == 0U);               /* stored only once */
+    }
+    CHECK(hello_sign(&s, &ta, id, before) == 0);
+    CHECK(op3f_hello_key_export(&s, &bad) == 0U);                   /* using a key does not store it again */
+    op3f_stage2_cleanup(&s, &k_mock_ops, &ta);
+
+    op3f_stage2_init(&s);                                           /* restart */
+    CHECK(hello_sign(&s, &ta, id, after) == -10);                   /* the old behaviour: key not found */
+    bad = st; bad.Key[5] ^= 1U;   CHECK(op3f_hello_key_import(&s, &bad, sizeof(bad)) == 0U);
+    bad = st; bad.KeyId[0] ^= 1U; CHECK(op3f_hello_key_import(&s, &bad, sizeof(bad)) == 0U);
+    bad = st; bad.KeyLen = 0U;    CHECK(op3f_hello_key_import(&s, &bad, sizeof(bad)) == 0U);
+    bad = st; bad.KeyLen = 65U;   CHECK(op3f_hello_key_import(&s, &bad, sizeof(bad)) == 0U);
+    bad = st; bad.Magic = 0U;     CHECK(op3f_hello_key_import(&s, &bad, sizeof(bad)) == 0U);
+    bad = st; bad.Version = 9U;   CHECK(op3f_hello_key_import(&s, &bad, sizeof(bad)) == 0U);
+    CHECK(op3f_hello_key_import(&s, &st, sizeof(st) - 1U) == 0U);
+    CHECK(hello_sign(&s, &ta, id, after) == -10);                   /* damaged data left nothing behind */
+    CHECK(op3f_hello_key_import(&s, &st, sizeof(st)) == 1U);
+    CHECK(hello_sign(&s, &ta, id, after) == 0);
+    CHECK(memcmp(before, after, 32U) == 0);                         /* the same signature as before the restart */
+    CHECK(op3f_hello_key_export(&s, &bad) == 0U);                   /* a loaded key is not stored again */
+
+    key[0] ^= 0xFFU;                                                /* Windows makes a new key: both work, the new one is stored */
+    CHECK(hello_create(&s, &ta, key, 32U, id) == 0);
+    CHECK(op3f_hello_key_export(&s, &st) == 1U && memcmp(st.KeyId, id, 32U) == 0);
+    CHECK(hello_sign(&s, &ta, id, after) == 0);
+    op3f_stage2_cleanup(&s, &k_mock_ops, &ta);
+    CHECK(ta.live_allocs == 0);
+    g_pass++;
+    return 0;
+}
+
 int main(void) {
     if (test_struct_layouts()) return 1;
     if (test_wbdi_payloads()) return 1;
@@ -1073,6 +1148,7 @@ int main(void) {
     if (test_hp_bounds_and_errors()) return 1;
     if (test_hp_enrol_milestone_pacing()) return 1;
     if (test_hp_enrol_quiet_bad_retry()) return 1;
-    printf("ALL %d/11 OP3FPCWBDI STAGE-1+2 UNIT TEST SUITES PASSED\n", g_pass);
+    if (test_hello_key_over_restart()) return 1;
+    printf("ALL %d/12 OP3FPCWBDI STAGE-1+2 UNIT TEST SUITES PASSED\n", g_pass);
     return 0;
 }

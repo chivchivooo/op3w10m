@@ -253,15 +253,12 @@ def main():
 
     # 6. Disassembly checks
     va, vsz, rptr, rsz = text_sec
-    tmp_elf = BASE / "_tmp_verify_fpc_text.elf"
-    tmp_elf.write_bytes(make_elf32_arm(data[rptr:rptr + vsz], pe["img_base"] + va))
-    wsl_elf = "/tmp/_tmp_verify_fpc_text.elf"
+    # llvm-objdump reads the file from its input: no path to translate between Windows and WSL
     res = subprocess.run(
-        ["wsl", "-d", "archlinux", "--", "llvm-objdump", "-d", "--triple=thumbv7-unknown-none-eabi", wsl_elf],
-        capture_output=True, text=True, check=True,
+        (["wsl", "-e"] if sys.platform == "win32" else []) + ["llvm-objdump", "-d", "--triple=thumbv7-unknown-none-eabi", "-"],
+        input=make_elf32_arm(data[rptr:rptr + vsz], pe["img_base"] + va), capture_output=True, check=True,
     )
-    tmp_elf.unlink(missing_ok=True)
-    disasm = res.stdout
+    disasm = res.stdout.decode()
     dis_lines = disasm.splitlines()
 
     vfp_hits = [ln for ln in dis_lines if re.search(r"\t(v[a-z][a-z0-9.]*)\b", ln)]

@@ -38,17 +38,9 @@ Produces:
      - Built via patch_system_mic.py against the latest Run 108 SYSTEM.replayed hive on disk.
 """
 import hashlib
-import json
 from pathlib import Path
 import struct
-
-from patch_system_mic import patch_system_mic_hive
-
-ROOT = Path(__import__("os").environ.get("OP3_WORK_DIR", str(Path(__file__).resolve().parent)))
-OUT_DIR = ROOT / r"tmp_live_artifacts\op3_platform_20261213\mic_prep"
-HP_STOCK = OUT_DIR / "hp_acdb_stock"
-RUN87_SPK = ROOT / r"tmp_live_artifacts\op3_audio_20261212\run81_prep\Speaker_cal_8996.acdb"
-RUN108_SYS = ROOT / r"tmp_live_artifacts\op3_platform_20261213\run108_smooth_touch\SYSTEM.replayed"
+import sys
 
 STOCK_CODEC_SHA256 = "f74e7709894a11cae0d46bcac2e8347bc136463978337cb73bcbd10a9a792dd7"
 RUN87_SPEAKER_SHA256 = "fd3d401246abc4c062605b5b9ace2b1a23b19c92f3815f3ac6fb72dd6d57dbe7"
@@ -272,38 +264,16 @@ def build_patched_headset_cal(stock_headset_bytes: bytes) -> bytes:
 
 
 def main():
-    codec_out = OUT_DIR / "Codec_cal_8996.acdb"
-    spk_out = OUT_DIR / "Speaker_cal_8996.acdb"
-    handset_out = OUT_DIR / "Handset_cal_8996.acdb"
-    headset_out = OUT_DIR / "Headset_cal_8996.acdb"
-    sys_out = OUT_DIR / "SYSTEM.mic_patched"
-
-    codec_bytes = build_patched_codec_cal((HP_STOCK / "Codec_cal_8996.acdb").read_bytes())
-    codec_out.write_bytes(codec_bytes)
-
-    spk_bytes = build_patched_speaker_cal(RUN87_SPK.read_bytes())
-    spk_out.write_bytes(spk_bytes)
-
-    handset_bytes = build_patched_handset_cal((HP_STOCK / "Handset_cal_8996.acdb").read_bytes())
-    handset_out.write_bytes(handset_bytes)
-
-    headset_bytes = build_patched_headset_cal((HP_STOCK / "Headset_cal_8996.acdb").read_bytes())
-    headset_out.write_bytes(headset_bytes)
-
-    sys_res = patch_system_mic_hive(RUN108_SYS, sys_out, deterministic_ts=True)
-
-    summary = {}
-    for p in (codec_out, spk_out, handset_out, headset_out, sys_out):
-        b = p.read_bytes()
-        summary[p.name] = {"size_bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()}
-    summary["system_patch_details"] = sys_res
-
-    (OUT_DIR / "build_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-
-    print("=== Built OnePlus 3 Microphone Fix Artifacts ===")
-    for name in ("Codec_cal_8996.acdb", "Speaker_cal_8996.acdb", "Handset_cal_8996.acdb", "Headset_cal_8996.acdb", "SYSTEM.mic_patched"):
-        info = summary[name]
-        print(f"  {name:<26} {info['size_bytes']:>10} B  sha256={info['sha256']}")
+    if len(sys.argv) != 3:
+        sys.exit("usage: build_mic_artifacts.py <folder with HP's *_cal_8996.acdb> <output folder>\n"
+                 "Speaker_cal_8996.acdb has to be the output of op3_mi2s_acdb.py --channels 1.")
+    source, target = map(Path, sys.argv[1:])
+    target.mkdir(parents=True, exist_ok=True)
+    for name, build in (("Codec", build_patched_codec_cal), ("Speaker", build_patched_speaker_cal),
+                        ("Handset", build_patched_handset_cal), ("Headset", build_patched_headset_cal)):
+        data = build((source / f"{name}_cal_8996.acdb").read_bytes())
+        (target / f"{name}_cal_8996.acdb").write_bytes(data)
+        print(f"{name}_cal_8996.acdb {len(data)} B sha256={hashlib.sha256(data).hexdigest()}")
 
 
 if __name__ == "__main__":

@@ -288,6 +288,7 @@ __declspec(dllimport) void     RtlInitUnicodeString(UNICODE_STRING *, const WCHA
 __declspec(dllimport) void     RtlFreeUnicodeString(UNICODE_STRING *);
 __declspec(dllimport) NTSTATUS ZwCreateKey(HANDLE *, ULONG, OBJECT_ATTRIBUTES *, ULONG, UNICODE_STRING *, ULONG, ULONG *);
 __declspec(dllimport) NTSTATUS ZwSetValueKey(HANDLE, UNICODE_STRING *, ULONG, ULONG, PVOID, ULONG);
+__declspec(dllimport) NTSTATUS ZwQueryValueKey(HANDLE, UNICODE_STRING *, ULONG, PVOID, ULONG, ULONG *);
 __declspec(dllimport) NTSTATUS ZwFlushKey(HANDLE);
 
 /* ---- OnePlus 3 FPC1020 Hardware Addresses (op3_dtb00.dts L15538 & bootshim32 L880) ---- */
@@ -1494,6 +1495,72 @@ static NTSTATUS op3f_dispatch_cleanup(DEVICE_OBJECT *dev, IRP *irp) {
     return STATUS_SUCCESS;
 }
 
+/* ---- The Hello key over a restart: Parameters\HelloKey, access for SYSTEM only ----
+ * Without it the first touch after every restart failed with WINBIO_E_KEY_NOT_FOUND and Windows asked for the PIN.
+ * wbiosrvc keeps the same key in SOFTWARE, protected with the machine's own secrets, so an offline attacker gains nothing. */
+static const ULONG k_system_only_sd[] = {
+    0x90040001U, 0x00000014U, 0x00000014U, 0x00000000U, 0x00000020U, /* self-relative, protected DACL */
+    0x00000101U, 0x05000000U, 0x00000012U,                           /* owner and group S-1-5-18 */
+    0x001C0002U, 0x00000001U,                                        /* DACL with one entry */
+    0x00140000U, 0x000F003FU,                                        /* allow KEY_ALL_ACCESS */
+    0x00000101U, 0x05000000U, 0x00000012U                            /* to S-1-5-18 */
+};
+_Static_assert(sizeof(k_system_only_sd) == 0x3CU, "security descriptor layout");
+
+static HANDLE reg_open_hello(void) {
+    UNICODE_STRING path;
+    OBJECT_ATTRIBUTES oa;
+    HANDLE hk = 0;
+    HANDLE params = reg_open_params();
+    if (!params) return 0;
+    RtlInitUnicodeString(&path, L"HelloKey");
+    op3f_mem_zero(&oa, (ULONG)sizeof(oa));
+    oa.Length = (ULONG)sizeof(oa);
+    oa.RootDirectory = params;
+    oa.ObjectName = &path;
+    oa.Attributes = 0x00000240U; /* OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE */
+    oa.SecurityDescriptor = (PVOID)k_system_only_sd;
+    if (!NT_SUCCESS(ZwCreateKey(&hk, 0x0002001FU /* KEY_READ | KEY_WRITE */, &oa, 0U, 0, 0U, 0))) {
+        hk = 0;
+    }
+    ZwClose(params);
+    return hk;
+}
+
+/* PASSIVE_LEVEL, before the threads and the device interface exist. */
+static void op3f_hello_key_load(OP3F_DEV_EXT *d) {
+    struct { ULONG TitleIndex, Type, DataLength; OP3F_HELLO_KEY_STORE Data; ULONG Spare; } v;
+    UNICODE_STRING name;
+    ULONG n = 0U;
+    ULONG loaded = 0U;
+    HANDLE hk = reg_open_hello();
+    if (hk) {
+        RtlInitUnicodeString(&name, L"Key");
+        op3f_mem_zero(&v, (ULONG)sizeof(v));
+        if (NT_SUCCESS(ZwQueryValueKey(hk, &name, 2U /* KeyValuePartialInformation */, &v, (ULONG)sizeof(v), &n)) &&
+            v.Type == 3U /* REG_BINARY */) {
+            loaded = op3f_hello_key_import(&d->s2, &v.Data, v.DataLength);
+        }
+        op3f_mem_zero(&v, (ULONG)sizeof(v));
+        ZwClose(hk);
+    }
+    reg_log_single_dword(L"HelloKeyLoaded", loaded);
+}
+
+/* PASSIVE_LEVEL, without ta_mutex. */
+static void op3f_hello_key_save(const OP3F_HELLO_KEY_STORE *k) {
+    UNICODE_STRING name;
+    NTSTATUS st = STATUS_UNSUCCESSFUL;
+    HANDLE hk = reg_open_hello();
+    if (hk) {
+        RtlInitUnicodeString(&name, L"Key");
+        st = ZwSetValueKey(hk, &name, 0U, 3U /* REG_BINARY */, (PVOID)k, (ULONG)sizeof(*k));
+        ZwFlushKey(hk);
+        ZwClose(hk);
+    }
+    reg_log_single_dword(L"HelloKeySaveRc", (ULONG)st);
+}
+
 static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
     OP3F_DEV_EXT *d = (OP3F_DEV_EXT *)dev->DeviceExtension;
     IO_STACK_LOCATION *sl = irp->CurrentStackLocation;
@@ -1703,7 +1770,13 @@ static NTSTATUS op3f_dispatch_ioctl(DEVICE_OBJECT *dev, IRP *irp) {
             st = tst;
             ret_len = 0U;
         }
+        OP3F_HELLO_KEY_STORE new_key;
+        BOOLEAN save_key = op3f_hello_key_export(&d->s2, &new_key);
         KeSetEvent(&d->ta_mutex, 0U, 0U);
+        if (save_key) {
+            op3f_hello_key_save(&new_key);
+            op3f_mem_zero(&new_key, (ULONG)sizeof(new_key));
+        }
 
         /* Release capture_awaiting_consume after ENROL / END_ENROL / IDENTIFY / DEINIT */
         if ((br_target == OP3F_HP_TARGET_BIO &&
@@ -1846,6 +1919,8 @@ static NTSTATUS op3f_start_hw(OP3F_DEV_EXT *d) {
     KeInitializeEvent(&d->bio_cb_mutex,         1U /* SynchronizationEvent */, 1U /* Signaled */);
     KeInitializeEvent(&d->capture_wake_event,   1U /* SynchronizationEvent */, 0U);
     KeInitializeEvent(&d->capture_cancel_event, 0U /* NotificationEvent */, 0U);
+
+    op3f_hello_key_load(d);
 
     if (!d->disp_cb_handle) {
         d->disp_cb_rc = PoRegisterPowerSettingCallback(

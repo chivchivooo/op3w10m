@@ -10,14 +10,21 @@
 
 ## What You Need
 
-- **OnePlus 3** (64 GB UFS) with an unlocked bootloader and **TWRP 3.7.0** installed.
-- **PC** (Windows, Linux, or macOS) with `adb`, `fastboot`, and **Python 3**:
-  ```bash
-  pip install pefile capstone unicorn python-registry
-  ```
-- **Linux or WSL2** with `dosfstools` and `mtools` (to create the 4K FAT16 images). Only install `clang`, `lld`, `llvm`, and `acpica-tools` if you want to compile the boot image or drivers from source instead of using prebuilt ones. Release `v2.0.0` contains drivers only, so its boot image (v3) has to be built.
-- **HP Elite x3 Windows 10 Mobile FFU** (`10.0.14393.953`, e.g. `MR5_Elite_x3-retail-0002.0000.0037.0001`), legally obtained on your own (not distributed in this repository).
-- **For offline registry hive patchers:** `hivedit.py` from `w10m-alioth-liveboot`, placed in `tools/` (or set `HIVEDIT_DIR=/path/to/dir`).
+- **OnePlus 3** (64 GB) with an unlocked bootloader, Android 9 and **TWRP 3.7.0**.
+- **PC** with `adb` and `fastboot`, and **Linux or WSL2** with about 10 GB of free space.
+- **HP Elite x3 image (FFU)**, Windows `10.0.14393.953`, for example `MR5_Elite_x3-retail-0002.0000.0037.0001`. It is not part of this repository.
+
+Packages in Linux:
+
+```bash
+# Debian, Ubuntu
+sudo apt install wimtools ntfs-3g mtools dosfstools attr libarchive-tools clang lld llvm acpica-tools python3-venv
+# Arch
+sudo pacman -S wimlib ntfs-3g mtools dosfstools attr clang lld llvm acpica
+
+python3 -m venv venv && . venv/bin/activate
+pip install pefile capstone unicorn keystone-engine python-registry
+```
 
 ---
 
@@ -40,7 +47,7 @@ Pull both the primary GPT (first 64 KiB) and backup GPT (last 64 KiB) of `/dev/b
 ```powershell
 New-Item -ItemType Directory -Force .\backup | Out-Null
 adb shell 'dd if=/dev/block/sda bs=4096 count=16 of=/tmp/sda-gpt-primary-clean.bin'
-adb shell 'dd if=/dev/block/sda bs=4096 skip=$(( $(blockdev --getsize64 /dev/block/sda) / 4096 - 16 )) count=16 of=/tmp/sda-gpt-backup-clean.bin'
+adb shell 'dd if=/dev/block/sda bs=4096 skip=$(( $(blockdev --getsz /dev/block/sda) / 8 - 16 )) count=16 of=/tmp/sda-gpt-backup-clean.bin'
 adb pull /tmp/sda-gpt-primary-clean.bin .\backup\
 adb pull /tmp/sda-gpt-backup-clean.bin .\backup\
 adb shell 'rm -f /tmp/sda-gpt-primary-clean.bin /tmp/sda-gpt-backup-clean.bin'
@@ -50,7 +57,7 @@ adb shell 'rm -f /tmp/sda-gpt-primary-clean.bin /tmp/sda-gpt-backup-clean.bin'
 ```bash
 mkdir -p ./backup
 adb shell 'dd if=/dev/block/sda bs=4096 count=16 of=/tmp/sda-gpt-primary-clean.bin'
-adb shell 'dd if=/dev/block/sda bs=4096 skip=$(( $(blockdev --getsize64 /dev/block/sda) / 4096 - 16 )) count=16 of=/tmp/sda-gpt-backup-clean.bin'
+adb shell 'dd if=/dev/block/sda bs=4096 skip=$(( $(blockdev --getsz /dev/block/sda) / 8 - 16 )) count=16 of=/tmp/sda-gpt-backup-clean.bin'
 adb pull /tmp/sda-gpt-primary-clean.bin ./backup/
 adb pull /tmp/sda-gpt-backup-clean.bin ./backup/
 adb shell 'rm -f /tmp/sda-gpt-primary-clean.bin /tmp/sda-gpt-backup-clean.bin'
@@ -82,16 +89,39 @@ done
 
 ---
 
-## 4. Verify Your Backups
+## 4. Copy the Files Windows Needs
 
-Confirm all 10 files exist in `./backup/` and are non-zero (`sda-gpt-primary-clean.bin` and `sda-gpt-backup-clean.bin` must each be exactly `65,536` bytes):
+Windows uses the firmware, camera data and addresses of **your** phone. Run this in Linux or WSL2 (or in Git Bash), in the folder that contains `backup/`:
 
-- `sda-gpt-primary-clean.bin`, `sda-gpt-backup-clean.bin`
-- `boot.img`, `aboot.img`, `tz.img`, `persist.img`, `modemst1.img`, `modemst2.img`, `fsg.img`, `fsc.img`
+```bash
+adb shell 'mkdir -p /tmp/s /tmp/p; mount -o ro /dev/block/bootdevice/by-name/system /tmp/s; mount -o ro /dev/block/bootdevice/by-name/persist /tmp/p'
+mkdir -p backup/lib
+for f in libmmcamera_imx298 libmmcamera_imx179 libchromatix_imx298_common libchromatix_imx298_default_preview libois_rohm_bu63165gwl; do
+  adb pull /tmp/s/vendor/lib/$f.so backup/lib/
+done
+adb pull /tmp/s/vendor/firmware/a530_zap.elf backup/
+adb pull /tmp/p/wlan_mac.bin backup/
+adb pull /tmp/p/bluetooth/.bt_nv.bin backup/bt_nv.bin
+adb shell 'dd if=/dev/block/bootdevice/by-name/modem of=/tmp/modem.img'
+adb pull /tmp/modem.img backup/
+adb shell 'rm /tmp/modem.img; umount /tmp/s; umount /tmp/p'
+```
 
-Copy `./backup/` to safe offline storage before continuing.
+---
 
-> **Note on stock Android files:** Repartitioning only replaces `sda15` (`userdata`); `sda1..sda14`, `system`, `modem`, and `persist` are untouched. In Step 3, the optional Bluetooth, camera, modem, and firmware patchers also use your own device's `/persist/bluetooth/.bt_nv.bin`, `/system/vendor/lib/libmmcamera_imx298.so`, `/system/vendor/lib/libmmcamera_imx179.so`, and `/firmware/image/` (`modem.*`, `mba.mbn`, `venus.*`, `slpi.*`, `fpctzapp.*`).
+## 5. Verify Your Backups
+
+All files have to be there and must not be empty. The two `sda-gpt-*` files are exactly 65,536 bytes, and this must print `EFI PART` twice:
+
+```bash
+head -c 4104 backup/sda-gpt-primary-clean.bin | tail -c 8; echo; tail -c 4096 backup/sda-gpt-backup-clean.bin | head -c 8; echo
+```
+
+> An older version of this guide read the second file from the wrong place. If it does not contain `EFI PART`, make it again.
+
+`wlan_mac.bin` is a text file with `Intf0MacAddress=`.
+
+Copy `backup/` to another disk before continuing.
 
 ---
 
