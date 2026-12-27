@@ -56,26 +56,13 @@ Executed full PE audit + **relocated Unicorn ARM32 Thumb-2 emulation at `RELOC_B
   - `PM02` `pm_int_set_trigger`: STOCK `0xc016..0xc015` → **PATCHED `0x2c016..0x2c015`**.
 - **Regressions**: `pm_lpg_init_config` + `pm_lpg_pwm_value(ch=1)` writes `0x3b245/44/47/45/44`, `pm_flash_init_config`, `pm_gpio_init_config` all `rc=0` and byte-identical stock vs patched.
 
-## 5. TWRP Staging & Rollback (`stage_qcpmic_sid2.sh`)
+## 5. Installation
 
-LF-only POSIX `sh` stager (`sh -n` + `MOCK_NO_MOUNT=1` install, idempotent re-run, `--rollback`, and missing-backup guard all verified). Targets uppercase `Windows/System32/Drivers/qcpmic8996.sys`, WOF-safe (`.tmp_sid2` + `sync` + SHA-256 verify + `mv`), preserves `.bak_stock`, and performs RO remount SHA-256 verification:
-
-```sh
-# Push to TWRP /tmp:
-adb push qcpmic8996.pmi8994_sid2.sys /tmp/qcpmic8996.pmi8994_sid2.sys
-adb push stage_qcpmic_sid2.sh /tmp/stage_qcpmic_sid2.sh
-
-# Install (expects QCPMIC_SID2_RO_VERIFIED_PASS + BOTH_UNMOUNTED_CLEAN):
-adb shell sh /tmp/stage_qcpmic_sid2.sh
-
-# Rollback (expects QCPMIC_SID2_ROLLBACK_RO_VERIFIED_PASS + BOTH_UNMOUNTED_CLEAN):
-adb shell sh /tmp/stage_qcpmic_sid2.sh --rollback
-```
+[`install/build_windows.py`](../../install/build_windows.py) runs the patcher. To replace the driver of an installed Windows, use [`install/update_driver.py`](../../install/update_driver.py). The service `qcpmic` needs `Start = 3`: the boot loader refuses changed drivers.
 
 ## 6. Deliverables
 
 - `qcpmic8996.pmi8994_sid2.sys` (`242,792 B`, SHA-256 `bd54f0b24aaa60086337a3a6c6759bb99d126ae62ba5216add6e55eaa51f0a65`)
 - `patch_qcpmic_sid2.py` — reproducible builder with strict stock/reloc/checksum/diff assertions
 - `verify_qcpmic_sid2.py` — PE + relocation + relocated Unicorn ARM32 Thumb-2 verifier
-- `stage_qcpmic_sid2.sh` — LF-only POSIX WOF-safe TWRP stager (`--rollback` + RO verify)
 - `README.md`, `SHA256SUMS.txt`

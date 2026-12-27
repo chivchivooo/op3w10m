@@ -45,6 +45,8 @@ build/
 *.xap
 *.bak*
 *.pre_*
+*.before
+*.new
 *.wof
 
 # Registry hives & transaction logs

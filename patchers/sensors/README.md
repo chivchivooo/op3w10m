@@ -45,21 +45,10 @@ Replace **`C:\Windows\System32\qcSensorsDefaults.conf`** on `MainOS` (`sda16`) w
   - Emulated OP3 SLPI autodetect probes **4/4 OP3 chips in `272.0 ms`** (`< 2000 ms`), and its QMI-packed **`grp 23` matches OP3 stock `sns.reg` `grp 23` 256/256 bytes verbatim**.
   - Emulated `0x10005a44` detects **7/8 Windows Sensor classes** (`Accelerometer`, `Gyrometer`, `Compass/Mag`, `Proximity`, `AmbientLight`, `Inclinometer`, `Orientation`; only `Barometer` absent on OP3), so `WdfDeviceSetFailed` is never reached.
   - Boot 2 idempotency verified (`0` items overwritten, `grp 23` remains `00 02` + 4 live sensors).
-- **`stage_sensors_v3.sh`** (TWRP 3.7.0 POSIX `/sbin/sh`, `/sbin/fsck.ntfs -d`, `/sbin/mount.ntfs -o rw/ro`, `MainOS -> /dev/block/sda16` & `/proc/mounts` guards, OP3 `qcslpi8996.mbn` preflight SHA-256 check, WOF-safe backup/replace, explicit `umount` + `trap - EXIT`):
-  - `sh -n` syntax check **PASS**.
-  - WSL `MOCK_NO_MOUNT=1` full test suite (`test_stage_mock.sh`): Initial stage **PASS**, idempotent re-stage preserving `.bak.r111` **PASS**, `--rollback` **PASS**, negative wrong-SLPI rejection **PASS**.
 
-## 5. Exact TWRP 3.7.0 Staging & Rollback Commands
-Push the two deliverables to `/tmp/` in TWRP (with `MainOS` unmounted):
-```sh
-adb push patchers/sensors/qcSensorsDefaults.op3_v3.conf /tmp/qcSensorsDefaults.op3_v3.conf
-adb push patchers/sensors/stage_sensors_v3.sh /tmp/stage_sensors_v3.sh
-adb shell /sbin/sh /tmp/stage_sensors_v3.sh /tmp/qcSensorsDefaults.op3_v3.conf
-```
-Rollback (restores Run 111 `qcSensorsDefaults.conf.bak.r111`):
-```sh
-adb shell /sbin/sh /tmp/stage_sensors_v3.sh --rollback
-```
+## 5. Installation
+
+[`install/build_windows.py`](../../install/build_windows.py) puts `qcSensorsDefaults.op3_v3.conf` into Windows as `Windows\System32\qcSensorsDefaults.conf`.
 
 ## 6. What to Verify on Live Hardware Boot
 1. `Kernel-PnP`: `ACPI\QCOM2495` (`qcSensors8996.dll`) starts `ID=218 Status=0x0` with **NO `ID=830` SurpriseRemoval**, and `WUDFHost.exe` hosting `qcSensors8996.dll` stays resident (`ExitCode` not fired).

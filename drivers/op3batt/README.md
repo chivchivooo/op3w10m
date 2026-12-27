@@ -93,29 +93,18 @@ Native ARM32 Windows 10 Mobile (`10.0.14393.953`) WDM Battery Miniclass Driver f
 | `verify_op3batt.py` (PE/reloc/import/disasm/hardware-safety audit) | **PASS** — `IMAGE_SCN_MEM_NOT_PAGED` on `.text`/`.rdata`, `167` `THUMB_MOV32` relocs (`0` page straddles), `34/34` imports verified against retail `ntoskrnl.def`/`hal.def`/`battc.sys`, `0` VFP/NEON, `0` `LDREX`/`STREX`, `0` `0x0400A000`/`0x0213`/`0x02A3`/`0x26`/`0x51`, `0x04400000` strictly LED-only (`0x03B1..0x03B3`, `0x03D0`), 4B-aligned stack/KEVENT, Tier 1 `HWN0` (`0x00228000` + `0x3B9ACA00`) + Tier 2 SPMI verified |
 | `test_op3batt.c` (`gcc -std=c11 -O2 -Wall -Wextra -Werror` against shared `op3batt_logic.h`) | **PASS** — **14/14** unit tests (BATTC ABI + BQ27541/PMI8994 logic + Tier 1 HWN0 ABI + **Tier 2 PMI8994 direct RGB/LPG register-bank simulation**) |
 | `stage_op3batt_hive.py` (against Run 116 `SYSTEM.replayed`) | **PASS** — `regf` checksum + `seq1==seq2` valid, size unchanged, exact `Services\op3batt` & `Enum\ROOT\OP3BATT\0000`, idempotent on double-run |
-| `stage_op3batt.sh` (`sh -n`, LF-only, uppercase `Windows/System32/Drivers`, `MOCK_NO_MOUNT=1`) | **PASS** — full stage + **`--driver-only` (zero `SYSTEM` hive touch)** + `--rollback` verified, NTFS inode preserved, RO SHA-256 verified |
 
 ---
 
-## 4. TWRP 3.7.0 Staging & Rollback Procedure
+## 4. Installation
 
-### Fast Upgrade (v2 -> v3 on existing Run 120–131 MainOS where `op3batt` is already registered — ZERO `SYSTEM` hive touch!)
-```powershell
-adb push drivers/op3batt/op3batt.sys /tmp/op3batt.sys
-adb push drivers/op3batt/stage_op3batt.sh /tmp/stage_op3batt.sh
-adb shell "sh /tmp/stage_op3batt.sh --driver-only"
-```
-Expected output: `OP3BATT_DRIVER_ONLY_OK sys=b651a62e397f7feaccf5257c1dcf515be499c1bb6af85f4033577e097472d09d` (WOF-safe `.tmp`+`mv`, RO SHA-256 verified, leaves `sda16` cleanly unmounted and `SYSTEM` hive 100% untouched).
+[`install/build_windows.py`](../../install/build_windows.py) builds the driver and writes its settings. To replace only the driver of an installed Windows, power Windows off from its menu, start TWRP and run in the main folder of this repository:
 
-### Full Fresh Install (if `op3batt` is not yet in `SYSTEM`)
-```powershell
-python drivers/op3batt/stage_op3batt_hive.py patch <SYSTEM.replayed> <SYSTEM.op3batt>
-adb push drivers/op3batt/op3batt.sys /tmp/op3batt.sys
-adb push <SYSTEM.op3batt> /tmp/SYSTEM.op3batt
-adb push drivers/op3batt/stage_op3batt.sh /tmp/stage_op3batt.sh
-adb shell "sh /tmp/stage_op3batt.sh"
+```bash
+bash drivers/op3batt/build_op3batt.sh
+python3 install/update_driver.py drivers/op3batt/op3batt.sys      # new driver
+python3 install/update_driver.py --back op3batt.sys          # the one from before
 ```
-Expected output: `OP3BATT_STAGE_OK sys=b651a62e... hive=... inode=...`.
 
 ### Live Verification Checklist (after booting any current master boot image — zero `boot.img` edits!)
 - `OP3Trace.etl`: `ROOT\OP3BATT\0000` `ID=218 Status=0x0` (and `op3batt.sys` + `battc.sys` + `Battfltr.sys` loaded cleanly).
@@ -123,9 +112,3 @@ Expected output: `OP3BATT_STAGE_OK sys=b651a62e... hive=... inode=...`.
   - `ControlSet001\Control\DeviceClasses\{72631e54-78a4-11d0-bcf7-00aa00b7b32a}\##?#ROOT#OP3BATT#0000#{72631e54-78a4-11d0-bcf7-00aa00b7b32a}` present!
   - `ControlSet001\Services\op3batt\Parameters`: `Stage=3`, `BattClassRc=0`, `QupInitRc=0`, `Source=1` (BQ27541), real `Soc`/`VoltMv`/`CurrMa`/`Temp01K`/`PowerState`, **`LedRc=0`**, **`LedMode=1` (`HWN0`) or `2` (Direct PMI8994 SPMI)**, **`LedState=2` (Green Full) or `1` (Red Charging)**, **`LedUpdates>=1`**, plus `LedHwnRc`/`LedHwnStep`/`LedSpmiRc`/`LedRgbApid`/`LedLpgApids`/`LedRgbType`!
 - Screen/camera check: W10M status bar top-right battery icon shows live charge level & physical OnePlus 3 top-left RGB LED lights **Green** when full (`>=98%`/`FC`) or **Red** while charging!
-
-### Instant Rollback (inside TWRP 3.7.0)
-```powershell
-adb shell "sh /tmp/stage_op3batt.sh --rollback"
-```
-Restores `SYSTEM.pre_op3batt` strictly in-place (preserving NTFS inode & SD) and removes `Windows\System32\Drivers\op3batt.sys`.

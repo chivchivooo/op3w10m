@@ -60,29 +60,17 @@ Enables **real Windows Hello fingerprint enrollment, persistence, and unlock** u
 - **PE & Disassembly (`verify_op3fpcwbdi.py`)**: `40,960 B`, `IMAGE_SCN_MEM_NOT_PAGED` on `.text`/`.rdata`, valid PE `CheckSum`, `200` relocs (`196` `THUMB_MOV32`, **0 page-straddles**), **`43/43` retail W10M exports**, **0 VFP/NEON**, **0 `LDREX/STREX`**, **0 compiler libcalls**, **all stack offsets 4B-aligned**, **0 forbidden MMIO**.
 - **Host Unit Tests (`test_op3fpcwbdi.c`)**: **12/12 suites PASS on BOTH `gcc` and `clang` (`-Wall -Wextra -Werror`)** — FIPS 180-4 SHA-256, RFC 4231 HMAC-SHA256, zero-key HAT, `PCP_HMAC_AUTH_SIGNATURE`, full mock OP3 TA multi-touch enrollment, multi-chunk `> 64 KiB` `secure.db` save/load + simulated reboot restore, older-snapshot non-clobber, deletion filtering, `CreateKey` size negotiation, `METHOD_BUFFERED` in-place aliasing, and zero heap leaks.
 - **Hive Stager (`stage_op3fpcwbdi_hive.py`)**: Tested against live Run 138 `post_r138\SYSTEM.replayed` in all modes (`stage2 --acpi-only` + 2-pass idempotent, `stage2`, `stage1 --acpi-only`), strict `+0 B` growth, full `hbin`/cell walk PASS. Writes `Class="Biometric"`, **`Exclusive=1`** (proven required by `wbiosrvc.dll!0x1002612e..0x1002614c` `DevObjGetDeviceRegistryProperty(SPDRP_EXCLUSIVE=0x1A)` — otherwise `WbioSrvc` rejects the sensor with `0x800703F3`/Event `1110`), and **`Security`** (72 B `D:P(A;;GA;;;BA)(A;;GA;;;SY)` from HP `FpcSpb` `0019`), while preserving `ACPI\OP3F1020\0\LogConf` & `Properties`. `op3fpcwbdi.sys` also passes `Exclusive=1` to `IoCreateDevice` and calls `op3f_ensure_blsp1_clocks()` before every QcTrEE command.
-- **TWRP Stager (`stage_op3fpcwbdi.sh`)**: LF-only, `sh -n` clean, `MOCK_NO_MOUNT=1` full stage + `--driver-only` + `--rollback` PASS with NTFS inode preserved.
 
 ---
 
-## 3. Staging Instructions (Live Boot / Run 137+)
+## 3. Installation
 
-### Step 1: Patch `SYSTEM` hive offline (on PC)
-For **Grand Master v1/v2 DSDT** (where `ACPI\OP3F1020\0` is already in DSDT — **recommended**):
-```powershell
-python stage_op3fpcwbdi_hive.py patch --mode stage2 --acpi-only <in_SYSTEM> <out_SYSTEM>
-```
-For zero-DSDT-change builds (without `Device (FPNT)`):
-```powershell
-python stage_op3fpcwbdi_hive.py patch --mode stage2 <in_SYSTEM> <out_SYSTEM>
-```
-*(Pass `--mode stage1` if you want the Stage-1 `WinBioSensorAdapter.dll` probe fallback.)*
+[`install/build_windows.py`](../../install/build_windows.py) builds the driver and writes its settings. To replace only the driver of an installed Windows, power Windows off from its menu, start TWRP and run in the main folder of this repository:
 
-### Step 2: Stage onto `sda16` in TWRP 3.7.0
-Push `op3fpcwbdi.sys` and patched `SYSTEM.op3fpcwbdi` to `/tmp/` in TWRP, then run:
-```sh
-sh /tmp/stage_op3fpcwbdi.sh                 # WOF-safe driver + in-place NTFS SYSTEM hive
-sh /tmp/stage_op3fpcwbdi.sh --driver-only   # Upgrade op3fpcwbdi.sys ONLY (zero SYSTEM touch)
-sh /tmp/stage_op3fpcwbdi.sh --rollback      # Restore SYSTEM.pre_op3fpcwbdi & remove driver
+```bash
+bash drivers/op3fpcwbdi/build_op3fpcwbdi.sh
+python3 install/update_driver.py drivers/op3fpcwbdi/op3fpcwbdi.sys      # new driver
+python3 install/update_driver.py --back op3fpcwbdi.sys          # the one from before
 ```
 
 ---

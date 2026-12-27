@@ -80,6 +80,8 @@ Windows creates the Wi-Fi settings during the first start, so this part cannot b
 
 If the lock screen still says *"Before you can use your fingerprint to sign in…"* after you signed in with the PIN, remove the fingerprint in the settings and add it again.
 
+**Newer drivers.** To replace one driver later without a new installation: power Windows off from its menu, start TWRP and run `python3 install/update_driver.py op3batt.sys`. The old driver is kept; `--back` puts it back.
+
 HP's apps can be removed later: [patchers/hp_debloat](../patchers/hp_debloat/README.md).
 
 ---

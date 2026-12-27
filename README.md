@@ -69,8 +69,8 @@ op3w10m/
 │   ├── usb_vbus/           # ufxsynopsys.sys: notice cable removal (standby)
 │   ├── proximity/          # qcipcrouter8996.sys: proximity sensor during calls
 │   ├── camera/             # Rear Sony IMX298 + Front Sony IMX179 driver patchers
-│   ├── sensors/            # qcSensorsDefaults.op3_v3.conf + TWRP WOF-safe stager
-│   ├── bluetooth/          # Parameterized QCA6174 nvm_tlv_3.2.bin BD_ADDR patcher & stager
+│   ├── sensors/            # qcSensorsDefaults.op3_v3.conf
+│   ├── bluetooth/          # Parameterized QCA6174 nvm_tlv_3.2.bin BD_ADDR patcher
 │   ├── audio_acdb/         # TFA9890 MI2S speaker, WCD9335 mic & Stage-2 voice CVD ACDB patchers
 │   ├── modem_gps/          # Split-MBN merger, PLAT EFS isolation & Stage-2 RIL/SIM hive scripts
 │   ├── platform_hives/     # Standby (v3), NFC safety, RGB LED, USB OTG URS role, CPU P-States (v2) & Venus MBN merger
@@ -97,6 +97,8 @@ bash drivers/op3usbc/build_op3usbc.sh       op3usbc.sys
 bash drivers/op3batt/build_op3batt.sh       op3batt.sys
 bash drivers/op3fpcwbdi/build_op3fpcwbdi.sh op3fpcwbdi.sys
 ```
+
+To put a newer driver into an installed Windows, use [`install/update_driver.py`](install/update_driver.py).
 
 To build the newest boot image, see [boot/grand_master_v3/README.md](boot/grand_master_v3/README.md). For rebuilding `grand_master_v2` boot images (requires your own legally extracted HP Elite x3 UEFI FD / ACPI tables and OnePlus 3 stock DTB / ramdisk / aboot in `PROPRIETARY_DIR`), see [guide/3-install.md](guide/3-install.md) and `boot/grand_master_v2/build_grand_master_v2.sh`.
 

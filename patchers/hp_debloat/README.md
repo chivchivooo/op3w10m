@@ -18,14 +18,13 @@ Instead, we invoke W10M's official **`Windows.Management.Deployment.PackageManag
 2. **Bypassing `WebManagement.Authentication.dll` `307 -> /authenticate.htm` (`VA 0x100090be..0x10009110`, `0x100092bc..0x100092c8`)**:
    - `WebManagement.Authentication.dll` (`PinAuthenticator`) intercepts requests BEFORE routing and redirects to `/authenticate.htm` unless **`SOFTWARE\Microsoft\Windows\CurrentVersion\WebManagement\Authentication\Disabled = 1`** (`REG_DWORD`, sets `m_AuthEnabled = 0` at `[this+0x24]`, causing `CheckRequest` at `0x100092bc` to immediately return `0 = AUTHORIZED`) and **`DisableLockScreenCheck = 1`** (`[this+0x25] = 0`).
    - Verified `/api/app/` and `/api/appx/` are in `WebManagement.Authentication.dll`'s post-auth prefix allowlist (`0x10010000..+0x88`).
-   - Restored cleanly to `Disabled = 0, DisableLockScreenCheck = 0` on `--disable`!
+   - `device_portal.py off` sets both back to `0`.
 3. **Lifting the `NoUninstallFromStart` Policy Gate (`WebManagement.exe` VA `0x46c378`, `0x46db0c`, `0x46dee0..0x46df60`)**:
    - `DELETE /api/app/packagemanager/package?package=<PackageFullName>` (registered at `0x46ae6e` -> handler `0x46c040`) calls `CanUninstall` (`0x46db0c`) before calling `PackageManager.RemovePackageAsync` (`0x46c40c`) and awaiting completion synchronously (`0x46c4ac` -> HTTP `200 OK`).
    - Stock `SOFTWARE\Microsoft\Windows\CurrentVersion\WebManagement\Core\uninstallPolicies = 14` (`0b1110`): bit 3 (`0x46df1e`) checks `NoUninstallFromStart` (`Xap.Flags` bit 0 == 0), which blocks **HP Display Tools**, **HP Emergency Call**, and **HP Double Tap / Settings** (`Xap.Flags = 0x20000580`).
    - Setting **`uninstallPolicies = 0`** disables `WebManagement`'s gate cleanly (inline DWORD overwrite, 0-byte growth).
 3. **`AppXDeploymentServer.dll` (`removeparameterprocessor.cpp` VA `0x100671d0..0x1006726a`)**:
    - All 11 HP packages in live `StateRepository-Machine.srd` have `Package.IsInbox = 0`, `PackageOrigin = 3` (Store), `Package.Flags = 0x0008` (bit `0x1000` = 0), and **0 external dependents** in `DependencyGraph`.
-   - **Optional Fallback (`unlock_nonremovable_hp_srd.py`)**: If any shell/XAP layer still refuses removing the 3 `Xap.Flags = 0x20000580` apps (or to unlock the on-device Uninstall button), `unlock_nonremovable_hp_srd.py` flips ONLY those 4 `AD2F1837.*` `Xap.Flags` rows to `0x40000581` with full `PRAGMA integrity_check` + WAL truncate.
 
 ---
 
@@ -55,56 +54,36 @@ Instead, we invoke W10M's official **`Windows.Management.Deployment.PackageManag
 - All Qualcomm / OnePlus / NXP / Fingerprint drivers & `rtuarm32w10hp` (Realtek USB Ethernet, `Start=3`)
 
 ### HP Services & Hooks Audit (Run 134 Live Hives)
-- `HPOEMNativeService`, `SystemHPToolSvc`, `hpiris`: **ALL ALREADY `Start=4` (DISABLED)** (asserted by `enable_device_portal_hive.py`).
+- `HPOEMNativeService`, `SystemHPToolSvc`, `hpiris`: **ALL ALREADY `Start=4` (DISABLED)** (set by `install/settings.py`).
 - `DisplayToolsLauncher.dll`: **0 active registry hooks** (only inert CBS package metadata).
 - Scheduled tasks: **0 HP scheduled tasks** in `TaskCache\Tree`.
-- Start Layout (`Windows\System32\Layouts\1\LayoutModification.xml`): `LayoutModification_op3_clean.xml` strips all 5 HP tiles and renames `HP Group2` -> `Start` while keeping Microsoft Continuum + all OS/Office tiles in a collision-free 6-column grid.
+- Start Layout (`Windows\System32\Layouts\1\LayoutModification.xml`): `LayoutModification_op3_clean.xml` (installed by `install/build_windows.py`) strips all 5 HP tiles and renames `HP Group2` -> `Start` while keeping Microsoft Continuum + all OS/Office tiles in a collision-free 6-column grid.
 
 ---
 
-## 3. Live Execution Procedure (For `@touch-smooth` / Operator)
+## 3. Remove the Apps
 
-### Step A — Enable Device Portal Offline (TWRP)
-1. Take the latest replayed `SYSTEM` & `SOFTWARE` hives from the phone (always delta-patch the newest live hives!).
-2. Run zero-growth hive prep on the host:
-   ```powershell
-   python enable_device_portal_hive.py `
-     --system-in  <latest_SYSTEM.replayed>   --system-out  SYSTEM.wdp_enabled `
-     --software-in <latest_SOFTWARE.replayed> --software-out SOFTWARE.wdp_enabled `
-     --check-idempotent
-   ```
-3. Push `SYSTEM.wdp_enabled`, `SOFTWARE.wdp_enabled`, `LayoutModification_op3_clean.xml`, and `stage_hp_debloat_prep.sh` to `/tmp/hp_debloat_stage` in TWRP and run:
-   ```sh
-   STAGE_DIR=/tmp/hp_debloat_stage STAGE_MODE=enable /sbin/sh /tmp/hp_debloat_stage/stage_hp_debloat_prep.sh
-   ```
-   *(Optional fallback only if Step B reports any of the 3 `Xap.Flags=0x20000580` apps refused: run `unlock_nonremovable_hp_srd.py` on live-pulled `StateRepository-Machine.srd` and stage with `STAGE_SRD=1`.)*
+Needs a Windows PC with `IpOverUsbSvc` (part of the Windows 10 SDK).
 
-### Step B — Boot W10M & Uninstall All HP Apps Live Over USB
-1. Boot W10M normally with USB connected to Windows host (`IpOverUsbSvc` already running, `[Web]` forwards `127.0.0.1:10080 -> 127.0.0.1:80`).
-2. Dry-run first to inspect live enumeration:
-   ```powershell
-   python remove_hp_apps_live.py --dry-run
-   ```
-3. Execute clean live removal (use `--keep-winzip` to keep WinZip):
-   ```powershell
-   python remove_hp_apps_live.py --report live_debloat_report.json
-   ```
-   *(Secondary fallback if WDP is unreachable: `python remove_hp_apps_live.py --backend winappdeploy --srd live_pull\StateRepository-Machine.srd`.)*
-4. Confirm output reports `remaining_hp=0`, `critical_os_intact=6/6`, `all_ok=True`.
+1. Power Windows 10 Mobile off from its menu, start TWRP and switch the Device Portal on:
 
-### Step C — Post-Debloat Hardening (Recommended, After Live Removal Succeeds)
-> **Important**: Do **NOT** restore the pre-debloat `SOFTWARE` backup after live uninstall — live uninstall updated `SOFTWARE` to remove HP's `PackageRepository`/`SecurityManager` entries. Instead:
-1. Reboot to TWRP, pull the fresh post-debloat `SYSTEM` + `SOFTWARE` (+ `.LOG1`/`.LOG2`), replay logs cleanly.
-2. Disable Device Portal in-place on those **post-debloat** hives:
-   ```powershell
-   python enable_device_portal_hive.py --disable `
-     --system-in  <post_debloat_SYSTEM.replayed>   --system-out  SYSTEM.wdp_disabled `
-     --software-in <post_debloat_SOFTWARE.replayed> --software-out SOFTWARE.wdp_disabled `
-     --check-idempotent
+   ```bash
+   python3 patchers/hp_debloat/device_portal.py on
    ```
-3. Stage via `STAGE_MODE=disable /sbin/sh /tmp/hp_debloat_stage/stage_hp_debloat_prep.sh`.
 
-### Rollback (If Aborted Before Live Uninstall)
-```sh
-STAGE_MODE=rollback /sbin/sh /tmp/hp_debloat_stage/stage_hp_debloat_prep.sh
-```
+2. Start Windows 10 Mobile, connect the cable and look at the list first, then remove the apps (`--keep-winzip` keeps WinZip):
+
+   ```powershell
+   python patchers\hp_debloat\remove_hp_apps_live.py --dry-run
+   python patchers\hp_debloat\remove_hp_apps_live.py --report live_debloat_report.json
+   ```
+
+   The end has to say `remaining_hp=0`, `critical_os_intact=6/6`, `all_ok=True`.
+
+3. Power Windows off, start TWRP and **switch the Device Portal off again**. While it is on, anyone with a cable gets in without a PIN.
+
+   ```bash
+   python3 patchers/hp_debloat/device_portal.py off
+   ```
+
+Do not write back an old `SOFTWARE` after the apps are gone: Windows keeps its list of apps there.
